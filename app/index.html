@@ -17,6 +17,29 @@ addEventListener('unhandledrejection', function (e) { __push('Promessa rejeitada
 // No app instalado o rastreador vem da pasta vendor (funciona sem internet); no navegador usa a CDN
 window.__MP = window.desktop ? 'vendor/mediapipe/' : 'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/';
 window.__mpReady = new Promise(function (res) { var s = document.createElement('script'); s.src = window.__MP + 'face_mesh.js'; if (!window.desktop) s.crossOrigin = 'anonymous'; s.onload = s.onerror = res; document.head.appendChild(s); });
+// MediaPipe Tasks (Face Landmarker): modelo novo, com blendshapes de olho/boca/sobrancelha.
+// Carrega só quando o rastreio novo é usado, e cai para o clássico se o modelo não abrir.
+window.__mpV2 = null;
+window.__loadMPV2 = function () {
+  if (window.__mpV2) return window.__mpV2;
+  window.__mpV2 = (async function () {
+    var base = new URL('./vendor/vision/', location.href).href;
+    var vision = await import(base + 'vision_bundle.mjs');
+    var fileset = await vision.FilesetResolver.forVisionTasks(base + 'wasm');
+    var lastErr;
+    for (var i = 0; i < 2; i++) {
+      try {
+        return await vision.FaceLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: base + 'face_landmarker.task', delegate: i ? 'CPU' : 'GPU' },
+          runningMode: 'VIDEO', numFaces: 1,
+          outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true
+        });
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error('não consegui iniciar o Face Landmarker');
+  })();
+  return window.__mpV2;
+};
 </script>
 <style>
 :root{--ink:#10111c;--panel:#181a2a;--raise:#232640;--line:#34385c;--text:#eef0fc;--mute:#9a9fc6;--lilac:#a99bff;--mint:#52f0c4;--amber:#ffc857;--rose:#ff6b8b;
@@ -143,6 +166,22 @@ summary{cursor:pointer}
 .badge.mint{border-color:var(--mint);color:var(--mint)}
 .badge.amber{border-color:var(--amber);color:var(--amber)}
 .badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.keybtn{font:600 12px Consolas,monospace;background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:6px 9px;white-space:nowrap;color:var(--text)}
+.keybtn.listen{border-color:var(--amber);color:var(--amber)}
+.scrow,.padrow{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:6px 0;font-size:13px}
+.scrow>span,.padrow>span{flex:1;min-width:0}
+.scrow small{display:block;font-size:11.5px;color:var(--mute);line-height:1.25}
+.padrow select{max-width:112px}
+#profName{background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--text);min-width:0;width:100%;font:inherit}
+.profrow{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px;padding:6px 8px;background:var(--ink);border-radius:10px}
+.profrow>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profrow small{color:var(--mute);font-size:11.5px}
+.profrow .btn{padding:5px 9px}
+.tile .tag{display:inline-block;margin-left:4px;padding:1px 6px;border:1px solid var(--line);border-radius:99px;font-size:10.5px;color:var(--mute);vertical-align:1px}
+.tile .tag.on{border-color:var(--mint);color:var(--mint)}
+#updBox{border:1px solid var(--amber)}
+#updBox b{color:var(--amber)}
+#scMsg.bad{color:var(--rose)}
 .tr .btn{padding:5px 10px}
 .bar2{height:6px;background:var(--ink);border-radius:9px;overflow:hidden;margin:8px 0}
 .bar2 i{display:block;height:100%;width:0;background:var(--mint)}
@@ -177,6 +216,11 @@ summary{cursor:pointer}
           <span class="badge mint" id="spoutBadge" hidden>Spout</span>
         </div>
       </div>
+      <div class="card" id="updBox" hidden>
+        <b>Atualização disponível</b>
+        <div class="sub" id="updText"></div>
+        <button class="btn" id="updGo" style="width:100%;margin-top:8px">Baixar a versão nova</button>
+      </div>
       <button class="btn" id="calib" style="width:100%">Calibrar rosto</button>
       <p class="hint">Rosto relaxado, olhando para frente, olhos abertos, por 1 segundo.</p>
       <h2>Expressão</h2>
@@ -189,7 +233,7 @@ summary{cursor:pointer}
         <div class="bar2"><i id="trainBar"></i></div>
         <p class="hint" id="trainMsg"></p>
       </details>
-      <details id="dbg"><summary>Diagnóstico (barras ao vivo)</summary>
+      <details id="dbgBox"><summary>Diagnóstico (barras ao vivo)</summary>
         <div id="dbgRows"></div>
         <p class="hint">A linha verde marca o ponto em que a expressão dispara (olhos: o ponto em que contam como fechados). Use para ajustar as sensibilidades.</p>
       </details>
@@ -203,14 +247,20 @@ summary{cursor:pointer}
       <div class="row2" style="margin-top:8px"><button class="btn" id="bkExp">Exportar backup</button><button class="btn" id="bkImp">Importar backup</button></div>
       <input type="file" id="bkFile" accept=".zip" class="vh">
       <p class="hint" id="bkMsg"></p>
+      <h2>Perfis de avatar</h2>
+      <div class="row2"><input type="text" id="profName" placeholder="Nome do perfil" maxlength="40"><button class="btn" id="profSave">Salvar atual</button></div>
+      <div id="profList"></div>
+      <p class="hint" id="profMsg">Salva as imagens, os ajustes e os treinos com um nome. Útil para trocar de personagem ou de roupa sem reimportar tudo.</p>
       <h2>Expressões com imagem</h2>
       <div class="chips" id="cov"></div>
       <div class="grid" id="imgList"></div>
+      <p class="hint">Para usar um acessório (chapéu, óculos, cabelo), abra a imagem e marque <b>Usar como camada</b>. O PNG da camada deve ter o mesmo tamanho e alinhamento do avatar.</p>
       <p class="hint" id="imgNote" hidden>O armazenamento do navegador não está disponível: as imagens não ficarão salvas ao fechar.</p>
       <p class="hint" id="emptyImgs">Nenhuma imagem ainda. Sem imagens, o app mostra um avatar de exemplo. Clique numa imagem depois para corrigir a marcação.</p>
     </section>
     <section id="p-set" role="tabpanel" hidden>
       <h2>Câmera</h2>
+      <label class="field"><span>Rastreio facial</span><select id="tracker"><option value="auto">Automático (novo)</option><option value="new">Face Landmarker (novo)</option><option value="classic">Clássico (leve)</option></select></label>
       <label class="field"><span>Câmera</span><select id="camsel"><option value="">Padrão</option></select></label>
       <button class="btn" id="camrefresh" style="width:100%;margin:2px 0 4px">Atualizar lista de câmeras</button>
       <label class="field"><span>Rastreio</span><select id="fps"><option value="auto">Automático</option><option value="12">12 FPS</option><option value="20">20 FPS</option><option value="30">30 FPS</option></select></label>
@@ -221,10 +271,14 @@ summary{cursor:pointer}
       <label class="sw"><span>Esconder o avatar quando eu sair</span><input type="checkbox" id="hideidle" checked><i></i></label>
       <label class="field"><span>Esperar antes de esconder</span><input type="range" id="hideafter" min="1" max="10" step="0.5" value="2"><output id="hideafter-v"></output></label>
       <p class="hint">Se o rosto sumir da câmera (ex.: levantar da cadeira), o avatar some depois desse tempo e volta sozinho quando você reaparece.</p>
+      <label class="sw"><span>Recalibrar sozinho</span><input type="checkbox" id="autocal" checked><i></i></label>
+      <p class="hint">A cada 10 minutos, se você estiver com o rosto neutro, o app refaz a calibração para compensar mudança de posição ou de luz. O botão “Calibrar rosto” e o atalho de calibrar continuam funcionando na hora.</p>
       <h2>Sensibilidade</h2>
       <label class="field"><span>Expressões</span><input type="range" id="sens" min="0.5" max="2" step="0.1" value="1"><output id="sens-v"></output></label>
       <label class="field"><span>Boca</span><input type="range" id="msens" min="0.5" max="2" step="0.1" value="1"><output id="msens-v"></output></label>
       <label class="field"><span>Movimento</span><input type="range" id="move" min="0" max="2" step="0.1" value="1"><output id="move-v"></output></label>
+      <label class="field"><span>Estabilização</span><input type="range" id="oneeuro" min="0" max="2" step="0.1" value="1"><output id="oneeuro-v"></output></label>
+      <p class="hint">Filtro One Euro: reduz o tremor com o rosto parado sem atrasar o movimento rápido. 0 desliga.</p>
       <details><summary>Ajuste fino por expressão</summary>
         <label class="field"><span>Feliz</span><input type="range" id="kf" min="0.5" max="2" step="0.1" value="1"><output id="kf-v"></output></label>
         <label class="field"><span>Triste</span><input type="range" id="kt" min="0.5" max="2" step="0.1" value="1"><output id="kt-v"></output></label>
@@ -252,6 +306,8 @@ summary{cursor:pointer}
       </div>
       <select id="bg" class="vh" tabindex="-1" aria-hidden="true"><option value="green">Verde</option><option value="magenta">Magenta</option><option value="dark">Escuro</option></select>
       <label class="field"><span>Qualidade das imagens</span><select id="imax"><option value="768" selected>Leve (768 px)</option><option value="1024">Normal (1024 px)</option><option value="1536">Alta (1536 px)</option></select></label>
+      <label class="sw"><span>Animar GIF, APNG e WebP</span><input type="checkbox" id="anim" checked><i></i></label>
+      <p class="hint">Imagens animadas passam a tocar os quadros no avatar (olhos, boca ou uma expressão). Se o PC engasgar, desligue.</p>
       <h2>Movimento 2.5D</h2>
       <label class="sw"><span>Dar vida ao avatar (malha)</span><input type="checkbox" id="warp" checked><i></i></label>
       <label class="field"><span>Intensidade</span><input type="range" id="warpint" min="0" max="2" step="0.1" value="1"><output id="warpint-v"></output></label>
@@ -266,6 +322,23 @@ summary{cursor:pointer}
         <p class="hint" id="spoutMsg">Na OBS: fonte "Spout2 Capture" e escolha "Mini VTuber".</p>
       </div>
       <p class="hint" id="spoutLinux" hidden><b>Linux:</b> o Spout não existe aqui. Deixe esta janela visível e, na OBS, use <b>Captura de Janela</b> + filtro <b>Chroma Key</b> na cor do fundo (verde por padrão). O botão Ocultar (H) esconde o painel e deixa só o avatar.</p>
+      <h2>Janela</h2>
+      <label class="sw"><span>Sempre no topo</span><input type="checkbox" id="wintop"><i></i></label>
+      <label class="sw"><span>Iniciar com o Windows</span><input type="checkbox" id="winboot"><i></i></label>
+      <label class="sw"><span>Fechar para a bandeja</span><input type="checkbox" id="wintray"><i></i></label>
+      <p class="hint" id="winHint">A bandeja deixa o app rodando com o Spout depois de fechar a janela. No Linux, fechar para a bandeja atrapalha a captura de janela, então fica desligado.</p>
+      <h2>Atalhos globais</h2>
+      <div id="shortcutRows"></div>
+      <button class="btn" id="scReset" style="width:100%;margin-top:8px">Restaurar atalhos padrão</button>
+      <p class="hint" id="scMsg">Clique na tecla mostrada e aperte a combinação. Use Ctrl, Alt ou Windows junto com a tecla; funcionam com o jogo aberto.</p>
+      <h2>Controle (gamepad)</h2>
+      <label class="sw"><span>Usar controle</span><input type="checkbox" id="pad"><i></i></label>
+      <div id="padRows"></div>
+      <p class="hint">Mapeie os botões do controle ou de um pedal USB. O controle pode precisar da janela do app em foco para responder.</p>
+      <h2>Atualizações</h2>
+      <label class="sw"><span>Verificar ao abrir</span><input type="checkbox" id="checkupd" checked><i></i></label>
+      <button class="btn" id="updNow" style="width:100%">Verificar atualizações agora</button>
+      <p class="hint" id="updMsg">Versão 1.6.0.</p>
       <h2>Desempenho</h2>
       <button class="btn" id="eco" style="width:100%">Modo econômico (PC mais fraco)</button>
       <p class="hint">Deixa as imagens em 768 px, o Spout em 512, o rastreio em 12 FPS, a malha 2.5D no modo leve e esconde a prévia. Não liga nem desliga o Spout nem o microfone.</p>
@@ -274,7 +347,7 @@ summary{cursor:pointer}
       <p class="hint">Volta câmera, sensibilidade, avatar e Spout ao padrão. Não apaga imagens nem treinos, e mantém a câmera e o microfone escolhidos.</p>
       <h2>Dicas</h2>
       <p class="hint">H esconde o painel. Teclas 1 a 7 forçam uma expressão e 0 solta.</p>
-      <p class="hint">No app instalado, funcionam mesmo com o jogo aberto: Ctrl+Shift+F1 a F7 forçam a expressão, Ctrl+Shift+F8 solta e Ctrl+Shift+F9 mostra ou esconde o painel.</p>
+      <p class="hint">No app instalado, funcionam mesmo com o jogo aberto: Ctrl+Shift+F1 a F7 forçam a expressão, F8 solta, F9 mostra ou esconde o painel e F10 recalibra. Você pode trocar tudo em <b>Atalhos globais</b>.</p>
       <p class="hint">Na OBS: Captura de Janela + filtro Chroma Key com a cor do fundo. Não minimize a janela. Com o Spout ligado, pode minimizar (só não feche).</p>
       <p class="hint">Se a live engasgar, fixe o rastreio em 12 FPS e desligue a prévia.</p>
     </section>
@@ -289,6 +362,12 @@ summary{cursor:pointer}
       <div class="bar"><i id="wbar"></i></div>
       <div id="wname"></div>
       <div id="wgroups"></div>
+      <div class="grp" id="wlayerBox">
+        <h3>Camada</h3>
+        <label class="sw"><span>Usar como camada (acessório)</span><input type="checkbox" id="wlayer"><i></i></label>
+        <label class="field"><span>Profundidade</span><input type="range" id="wdepth" min="0" max="2" step="0.1" value="1"><output id="wdepth-v">1.0×</output></label>
+        <p class="hint">A camada é desenhada por cima do avatar, com parallax próprio. Use um PNG do mesmo tamanho e alinhado ao avatar (cabelo, chapéu, óculos).</p>
+      </div>
       <div class="nav"><button class="btn" id="wprev">← Anterior</button><button class="btn" id="wsame">Igual à anterior</button><button class="btn primary" id="wnext">Próxima →</button></div>
     </div>
   </div>
@@ -311,14 +390,33 @@ const S = {roll: 0, yaw: 0, pitch: 0, x: 0, y: 0, mouth: 0, brow: 0, blinkL: 0, 
 const T = {roll: 0, yaw: 0, pitch: 0, x: 0, y: 0, mouth: 0, brow: 0, blinkL: 0, blinkR: 0, eyeLvl: 0};
 const list = [];
 let db = null, dirty = true, forced = null, detected = 'neutro', cand = 'neutro', cnt = 0, avatarHidden = false;
-let mesh = null, running = false, busy = false, lastT = 0, avg = 15, face = true, lostAt = 0, lastResAt = 0, lastSeen = 0, faceRun = 0, fcount = 0;
-let rs = null, N = null, calib = null, cA = false, cB = false, wantCam = '', wantMic = '';
+let mesh = null, mp2 = null, trackerMode = 'classic', running = false, busy = false, lastT = 0, lastFaceT = 0, avg = 15, face = true, lostAt = 0, lastResAt = 0, lastSeen = 0, faceRun = 0, fcount = 0;
+let rs = null, N = null, calib = null, cA = false, cB = false, wantCam = '', wantMic = '', nextAutoCal = 0;
 const touch = () => dirty = true;
 let hudMsg = '', lastK = '', dbgV = {}, lastD = 0, lastM = 0;
 
+/* ---------- filtro One Euro ---------- */
+// Suaviza o tremor quando o rosto está parado e solta o movimento quando ele é rápido.
+// O slider "Estabilização" muda a frequência mínima: maior = mais parado.
+const OE = new Map();
+const OE_SCALE = {roll: 1, yaw: 1, pitch: 1, eyeA: 2, eyeB: 2, mouth: 10, mw: 2, lift: 10, brow: 10, cx: 1, cy: 1};
+function oeReset() { OE.clear(); }
+function oeFilter(k, v, dt) {
+  const s = OE_SCALE[k] || 1, x = v * s;
+  let st = OE.get(k);
+  if (!st) { OE.set(k, {x, dx: 0}); return v; }
+  const alpha = cut => { const tau = 1 / (2 * Math.PI * cut); return 1 / (1 + tau / Math.max(0.001, dt)); };
+  const dx = (x - st.x) / Math.max(0.001, dt);
+  st.dx += (dx - st.dx) * alpha(1);
+  const str = Math.max(0.05, (+cfg.oneeuro || 1) * (cfg.glasses ? 1.5 : 1));
+  const cut = 3 / str + (1.2 / str) * Math.abs(st.dx);
+  st.x += (x - st.x) * alpha(cut);
+  return st.x / s;
+}
+
 /* ---------- configurações ---------- */
 const IS_LINUX = (window.desktop && window.desktop.platform === 'linux') || /Linux/.test(navigator.userAgent);
-const IDS = ['fps', 'glasses', 'mirror', 'showcam', 'auto', 'hideidle', 'hideafter', 'sens', 'msens', 'move', 'bg', 'imax', 'warp', 'warpint', 'breath', 'sway', 'warpq', 'spout', 'spoutsz', 'mic', 'micmode', 'micth', 'micgain', 'hold', 'kf', 'kt', 'kb', 'ks', 'kk', 'km'];
+const IDS = ['tracker', 'fps', 'glasses', 'mirror', 'showcam', 'auto', 'hideidle', 'hideafter', 'autocal', 'sens', 'msens', 'move', 'oneeuro', 'bg', 'imax', 'anim', 'warp', 'warpint', 'breath', 'sway', 'warpq', 'spout', 'spoutsz', 'mic', 'micmode', 'micth', 'micgain', 'hold', 'kf', 'kt', 'kb', 'ks', 'kk', 'km', 'pad', 'checkupd'];
 const cfg = {};
 const DEF = {};
 for (const id of IDS) { const e = $(id); DEF[id] = e.type === 'checkbox' ? e.checked : e.value; }
@@ -338,8 +436,11 @@ IDS.forEach(id => $(id).addEventListener('input', () => {
   readCfg(); saveCfg(); syncUI();
   if (id === 'showcam') vid.classList.toggle('show', cfg.showcam);
   if (id === 'imax') reprocess();
+  if (id === 'anim') reprocess();   // ligar/desligar animação precisa reler os quadros
+  if (id === 'oneeuro') oeReset();
   if (id === 'spout' || id === 'spoutsz') applySpout();
   if (id === 'mic') (cfg.mic ? micStart() : micStop());
+  if (id === 'tracker' && running) { stop(); start(); }
   touch();
 }));
 $('micsel').onchange = () => { wantMic = $('micsel').value; saveCfg(); if (mic.on) micStop().then(micStart); };
@@ -353,12 +454,83 @@ $('camsel').onchange = async () => {
 $('camrefresh').onclick = () => refreshCams().catch(() => {});
 
 /* ---------- armazenamento das imagens (IndexedDB) ---------- */
-const idb = (mode, fn) => new Promise((res, rej) => {
+const idbStore = (store, mode, fn) => new Promise((res, rej) => {
   if (!db) return res();
-  const tx = db.transaction('imgs', mode), r = fn(tx.objectStore('imgs'));
+  const tx = db.transaction(store, mode), r = fn(tx.objectStore(store));
   tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error);
 });
-const save = it => idb('readwrite', s => s.put({name: it.name, file: it.file, eyes: it.eyes, mouth: it.mouth, expr: it.expr})).catch(() => {});
+const idb = (mode, fn) => idbStore('imgs', mode, fn);
+const idbProf = (mode, fn) => idbStore('profiles', mode, fn);
+const save = it => idb('readwrite', s => s.put({name: it.name, file: it.file, eyes: it.eyes, mouth: it.mouth, expr: it.expr, layer: !!it.layer, depth: it.depth == null ? 1 : it.depth})).catch(() => {});
+const MIMES = {png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', apng: 'image/apng', avif: 'image/avif'};
+const mimeOfName = n => MIMES[String(n).split('.').pop().toLowerCase()] || 'image/png';
+// APNG tem o bloco "acTL" antes dos dados: evita abrir o decodificador para PNG comum
+const isApng = async file => {
+  try {
+    const b = new Uint8Array(await file.slice(0, 262144).arrayBuffer());
+    for (let i = 0; i < b.length - 4; i++) if (b[i] === 97 && b[i + 1] === 99 && b[i + 2] === 84 && b[i + 3] === 76) return true;
+  } catch (e) {}
+  return false;
+};
+// Decodifica GIF/WebP/APNG em quadros. O ImageDecoder do Chromium já vem no Electron.
+// Para não estourar a memória, limita a ~12 megapixels e 80 quadros por imagem.
+async function decodeAnim(file) {
+  if (!cfg.anim || typeof ImageDecoder !== 'function') return null;
+  let type = (file.type || '').toLowerCase();
+  if (!type || type === 'application/octet-stream') type = mimeOfName(file.name);
+  if (type === 'image/apng') type = 'image/png';   // o decodificador do Chromium usa o tipo do PNG
+  if (!/gif|webp|apng|png/.test(type)) return null;
+  if (type === 'image/png' && !(await isApng(file))) return null;
+  let dec = null;
+  try {
+    const data = await file.arrayBuffer();
+    dec = new ImageDecoder({data, type});
+    await dec.tracks.ready;
+    const tr = dec.tracks.selectedTrack;
+    if (!tr || !tr.animated || tr.frameCount < 2) { dec.close(); return null; }
+    const first = await dec.decode({frameIndex: 0});
+    const w = first.image.displayWidth, h = first.image.displayHeight;
+    first.image.close();
+    const maxFrames = Math.max(2, Math.min(80, Math.floor(12e6 / Math.max(1, w * h))));
+    const step = Math.max(1, Math.ceil(tr.frameCount / maxFrames));
+    const frames = [], durs = [];
+    let total = 0;
+    for (let i = 0; i < tr.frameCount; i += step) {
+      const {image} = await dec.decode({frameIndex: i});
+      const ms = Math.max(20, Math.min(5000, (image.duration || 100000) / 1000 * step));
+      durs.push(ms); total += ms;
+      frames.push(await createImageBitmap(image));
+      image.close();
+    }
+    dec.close();
+    if (frames.length < 2) { frames.forEach(f => f.close()); return null; }
+    return {frames, durs, total};
+  } catch (e) {
+    try { if (dec) dec.close(); } catch (_) {}
+    return null;
+  }
+}
+// reduz um bitmap ao limite escolhido, sem manter o original na memória
+async function fitBmp(bmp, max) {
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  if (k >= 1) return bmp;
+  const small = await createImageBitmap(bmp, {resizeWidth: Math.max(1, Math.round(bmp.width * k)), resizeHeight: Math.max(1, Math.round(bmp.height * k)), resizeQuality: 'high'});
+  bmp.close();
+  return small;
+}
+function freePixels(it) {
+  if (!it) return;
+  const frames = it.anim && it.anim.frames;
+  if (frames) for (const f of frames) { if (f !== it.bmp) { wrDrop(f); try { f.close(); } catch (e) {} } }
+  if (it.bmp) { wrDrop(it.bmp); try { it.bmp.close(); } catch (e) {} }
+  it.anim = null; it.bmp = null;
+}
+function freeItem(it) {
+  if (!it) return;
+  freePixels(it);
+  if (it.url) URL.revokeObjectURL(it.url);
+  it.url = '';
+}
 
 function guess(name) {
   let n = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\.[a-z0-9]+$/, '');
@@ -385,16 +557,15 @@ async function mapLimit(items, n, fn) {
 // reduz cada PNG ao tamanho máximo escolhido: economiza muita memória de vídeo/RAM
 async function build(rec) {
   const url = rec.url || URL.createObjectURL(rec.file);
-  let bmp = await createImageBitmap(rec.file);
-  const k = Math.min(1, +cfg.imax / Math.max(bmp.width, bmp.height));
-  if (k < 1) {
-    const small = await createImageBitmap(bmp, {resizeWidth: Math.round(bmp.width * k), resizeHeight: Math.round(bmp.height * k), resizeQuality: 'high'});
-    bmp.close(); bmp = small;
-  }
+  const anim = await decodeAnim(rec.file).catch(() => null);
+  let bmp = anim ? anim.frames[0] : await createImageBitmap(rec.file);
+  const limit = +cfg.imax || 768;
+  if (anim) { for (let i = 0; i < anim.frames.length; i++) anim.frames[i] = await fitBmp(anim.frames[i], limit); bmp = anim.frames[0]; }
+  else bmp = await fitBmp(bmp, limit);
   const c = document.createElement('canvas'); c.width = c.height = 112;
   const s = Math.min(112 / bmp.width, 112 / bmp.height);
   c.getContext('2d').drawImage(bmp, (112 - bmp.width * s) / 2, (112 - bmp.height * s) / 2, bmp.width * s, bmp.height * s);
-  return {...rec, url, bmp, thumb: c.toDataURL()};
+  return {...rec, url, bmp, anim, layer: !!rec.layer, depth: rec.depth == null ? 1 : +rec.depth, thumb: c.toDataURL()};
 }
 const sortList = () => list.sort((a, b) => a.name.localeCompare(b.name, 'pt', {numeric: true}));
 let reprocessing = false, reprocessAgain = false;
@@ -402,7 +573,10 @@ async function reprocess() {
   if (reprocessing) { reprocessAgain = true; return; }   // trocou a qualidade de novo durante o trabalho: refaz no fim
   reprocessing = true;
   try {
-    for (const it of list) { const n = await build(it).catch(() => null); if (n) { wrDrop(it.bmp); it.bmp.close(); it.bmp = n.bmp; it.thumb = n.thumb; } }
+    for (const it of list) {
+      const n = await build(it).catch(() => null);
+      if (n) { freePixels(it); it.bmp = n.bmp; it.anim = n.anim; it.thumb = n.thumb; it.layer = n.layer; it.depth = n.depth; }
+    }
     renderList(); touch();
   } finally {
     reprocessing = false;
@@ -429,7 +603,7 @@ function updateBadges() {
   box.hidden = hb.hidden && sb.hidden;
 }
 function syncUI() {
-  for (const id of ['sens', 'msens', 'move', 'warpint', 'sway', 'kf', 'kt', 'kb', 'ks', 'kk', 'km']) $(id + '-v').textContent = (+$(id).value).toFixed(1) + '×';
+  for (const id of ['sens', 'msens', 'move', 'oneeuro', 'warpint', 'sway', 'kf', 'kt', 'kb', 'ks', 'kk', 'km']) $(id + '-v').textContent = (+$(id).value).toFixed(1) + '×';
   $('hold-v').textContent = (+$('hold').value) + ' ms';
   $('micgain-v').textContent = (+$('micgain').value).toFixed(1) + '×';
   $('micth-v').textContent = (+$('micth').value) + ' dB';
@@ -457,26 +631,33 @@ function renderList() {
     const img = document.createElement('img'); img.src = it.thumb; img.alt = ''; im.appendChild(img);
     const e = document.createElement('em'); e.textContent = it.expr;
     const sm = document.createElement('small'); sm.textContent = 'olhos ' + it.eyes + ' · boca ' + it.mouth;
-    o.append(im, e, sm); o.onclick = () => wOpen(idx);
+    const tg = document.createElement('div');
+    if (it.layer) { const z = document.createElement('span'); z.className = 'tag on'; z.textContent = 'camada ' + (+it.depth || 0).toFixed(1) + '×'; tg.appendChild(z); }
+    if (it.anim) { const z = document.createElement('span'); z.className = 'tag on'; z.textContent = 'animado'; tg.appendChild(z); }
+    o.append(im, e, sm, tg); o.onclick = () => wOpen(idx);
     const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.title = 'Remover'; x.setAttribute('aria-label', 'Remover ' + it.name);
-    x.onclick = () => { list.splice(list.indexOf(it), 1); wrDrop(it.bmp); it.bmp.close(); URL.revokeObjectURL(it.url); idb('readwrite', s => s.delete(it.name)).catch(() => {}); renderList(); touch(); };
+    x.onclick = () => { list.splice(list.indexOf(it), 1); freeItem(it); idb('readwrite', s => s.delete(it.name)).catch(() => {}); renderList(); touch(); };
     t.append(o, x); box.appendChild(t);
   });
   $('emptyImgs').hidden = list.length > 0;
   const cov = $('cov'); cov.textContent = '';
   for (const e of ['neutro', ...EXPR]) {
-    const c = document.createElement('span'); c.className = 'cov' + (list.some(i => i.expr === e) ? ' has' : ''); c.textContent = e; cov.appendChild(c);
+    const c = document.createElement('span'); c.className = 'cov' + (list.some(i => !i.layer && i.expr === e) ? ' has' : ''); c.textContent = e; cov.appendChild(c);
   }
 }
 
 async function addFiles(fs, opts = {}) {
   fs = [...fs].filter(f => f.type.startsWith('image/'));
   if (!fs.length) return;
-  const recs = fs.map(f => { const o = list.find(x => x.name === f.name); const t = opts.tags && opts.tags[f.name]; return {name: f.name, file: f, fresh: !o && !t, ...(t || (o ? {eyes: o.eyes, mouth: o.mouth, expr: o.expr} : guess(f.name)))}; });
+  const recs = fs.map(f => {
+    const o = list.find(x => x.name === f.name), t = opts.tags && opts.tags[f.name];
+    const base = t || (o ? {eyes: o.eyes, mouth: o.mouth, expr: o.expr} : guess(f.name));
+    return {name: f.name, file: f, fresh: !o && !t, ...base, layer: !!(t && t.layer) || !!(o && o.layer), depth: t && t.depth != null ? t.depth : o && o.depth != null ? o.depth : 1};
+  });
   const built = (await mapLimit(recs, 2, r => build(r).catch(() => null))).filter(Boolean);
   for (const b of built) {
     const i = list.findIndex(x => x.name === b.name);
-    if (i >= 0) { wrDrop(list[i].bmp); list[i].bmp.close(); URL.revokeObjectURL(list[i].url); list.splice(i, 1); }
+    if (i >= 0) { freeItem(list[i]); list.splice(i, 1); }
     list.push(b); save(b);
   }
   sortList(); renderList(); touch();
@@ -487,7 +668,7 @@ $('files').onchange = e => { const fs = [...e.target.files]; e.target.value = ''
 $('clear').onclick = () => {
   if (!list.length) return;
   if (!confirm('Remover todas as ' + list.length + ' imagens do app? O backup exportado não é afetado.')) return;
-  list.forEach(i => { wrDrop(i.bmp); i.bmp.close(); URL.revokeObjectURL(i.url); });
+  list.forEach(i => freeItem(i));
   list.length = 0; idb('readwrite', s => s.clear()).catch(() => {});
   renderList(); touch();
 };
@@ -518,6 +699,9 @@ function wShow(i) {
   }
   $('wprev').disabled = $('wsame').disabled = wi === 0;
   $('wnext').textContent = wi === list.length - 1 ? 'Concluir' : 'Próxima →';
+  $('wlayer').checked = !!it.layer;
+  $('wdepth').value = it.depth == null ? 1 : it.depth;
+  $('wdepth-v').textContent = (+$('wdepth').value).toFixed(1) + '×';
 }
 function wOpen(i) { $('wizard').hidden = false; wShow(i || 0); }
 function wClose() { $('wizard').hidden = true; renderList(); }
@@ -526,6 +710,12 @@ $('wclose').onclick = wClose;
 $('wprev').onclick = () => wShow(wi - 1);
 $('wsame').onclick = () => { const p = list[wi - 1], it = list[wi]; it.eyes = p.eyes; it.mouth = p.mouth; it.expr = p.expr; save(it); touch(); wShow(wi); };
 $('wnext').onclick = () => wi === list.length - 1 ? wClose() : wShow(wi + 1);
+$('wlayer').onchange = () => { const it = list[wi]; if (!it) return; it.layer = $('wlayer').checked; save(it); touch(); renderList(); };
+$('wdepth').oninput = () => {
+  const v = +$('wdepth').value;
+  $('wdepth-v').textContent = v.toFixed(1) + '×';
+  const it = list[wi]; if (!it) return; it.depth = v; save(it); touch(); renderList();
+};
 
 /* ---------- câmera e rastreamento ---------- */
 let curCam = '';
@@ -557,7 +747,7 @@ async function openCam() {
   await vid.play();
   curCam = wantCam;
   await refreshCams();
-  rs = null; N = null; calib = null; lastVT = -1;   // outra câmera: recalibra sozinho
+  rs = null; N = null; calib = null; lastVT = -1; oeReset(); lastFaceT = 0;   // outra câmera: recalibra sozinho
   return note;
 }
 
@@ -623,14 +813,25 @@ async function start() {
   starting = true;
   setStatus('Abrindo câmera…', 'work');
   try {
-    await window.__mpReady;
-    if (typeof FaceMesh === 'undefined') throw new Error(window.desktop ? 'não consegui carregar o rastreador (pasta vendor/mediapipe ausente ou corrompida)' : 'não consegui carregar o rastreador (verifique a internet)');
-    const note = await openCam();
-    if (!mesh) {
-      mesh = new FaceMesh({locateFile: f => window.__MP + f});
-      mesh.setOptions({maxNumFaces: 1, refineLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5});
-      mesh.onResults(onResults);
+    trackerMode = 'classic';
+    if (cfg.tracker !== 'classic') {
+      setStatus('Preparando o rastreio novo…', 'work');
+      try { mp2 = await window.__loadMPV2(); trackerMode = 'new'; }
+      catch (e) {
+        mp2 = null; window.__mpV2 = null;
+        if (cfg.tracker === 'new') setStatus('O Face Landmarker não abriu; usando o rastreio clássico.', 'warn', 9000);
+      }
     }
+    if (trackerMode === 'classic') {
+      await window.__mpReady;
+      if (typeof FaceMesh === 'undefined') throw new Error(window.desktop ? 'não consegui carregar o rastreador (pasta vendor/mediapipe ausente ou corrompida)' : 'não consegui carregar o rastreador (verifique a internet)');
+      if (!mesh) {
+        mesh = new FaceMesh({locateFile: f => window.__MP + f});
+        mesh.setOptions({maxNumFaces: 1, refineLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5});
+        mesh.onResults(onResults);
+      }
+    }
+    const note = await openCam();
     rs = null; N = null; calib = null; face = true; running = true;
     lastSeen = performance.now(); faceRun = 0;
     setStatus(note ? note + ' Procurando rosto…' : 'Procurando rosto…', note ? 'warn' : 'work', note ? 8000 : 0);
@@ -650,7 +851,8 @@ function stop() {
 // roda no ritmo real da câmera (sem processar quadros repetidos) e se adapta à velocidade do PC
 // chamado pelo relógio (onTick), não pelo requestAnimationFrame: assim continua com a janela minimizada
 function trackTick() {
-  if (!running || busy || !mesh) return;
+  if (!running || busy) return;
+  if (trackerMode === 'classic' ? !mesh : !mp2) return;
   const now = performance.now();
   const iv = !face ? 125 : cfg.fps === 'auto' ? clamp(avg * 3, 42, 125) : 1000 / +cfg.fps;
   if (now - lastT < iv - 4) return;
@@ -658,6 +860,16 @@ function trackTick() {
   if (!src) return;
   lastT = now; busy = true;
   const id = ++sendId;
+  if (trackerMode === 'new') {
+    const t0 = performance.now();
+    try {
+      const out = mp2.detectForVideo(src, now);   // síncrono, mas roda no fio da página
+      errs = 0;
+      handleFace(out && out.faceLandmarks && out.faceLandmarks[0]);
+    } catch (e) { if (++errs === 3) setStatus('Erro no rastreador novo: ' + ((e && e.message) || e), 'bad'); }
+    finally { if (id === sendId) busy = false; avg += (performance.now() - t0 - avg) * 0.2; }
+    return;
+  }
   // se o rastreador travar, solta o loop em vez de ficar parado para sempre
   const wd = setTimeout(() => { if (busy && id === sendId) { busy = false; sendId++; setStatus('O rastreador demorou a responder. Tentando de novo…', 'warn'); } }, 4000);
   mesh.send({image: src})
@@ -666,10 +878,11 @@ function trackTick() {
     .finally(() => { clearTimeout(wd); if (id !== sendId) return; busy = false; avg += (performance.now() - now - avg) * 0.2; });
 }
 
-function startCalib() {
+function startCalib(auto) {
   if (!rs) return;
   calib = [];
-  setStatus('Calibrando… rosto relaxado, olhando para frente.', 'work');
+  nextAutoCal = performance.now() + 10 * 60 * 1000;
+  setStatus(auto ? 'Recalibrando sozinho… rosto relaxado.' : 'Calibrando… rosto relaxado, olhando para frente.', 'work');
 }
 function avgCalib(a) {
   const o = {};
@@ -681,10 +894,11 @@ function avgCalib(a) {
   return o;
 }
 
-function onResults(res) {
+function onResults(res) { handleFace(res.multiFaceLandmarks && res.multiFaceLandmarks[0]); }
+
+function handleFace(L) {
   if (!running) return;   // resultado que chegou depois de desligar a câmera
   lastResAt = performance.now();
-  const L = res.multiFaceLandmarks && res.multiFaceLandmarks[0];
   fcount++;
   if (!L) { faceRun = 0; if (face) { face = false; lostAt = performance.now(); } setStatus('Rosto não encontrado.', 'warn'); return; }
   face = true; faceRun++; lastSeen = performance.now();
@@ -701,13 +915,24 @@ function onResults(res) {
     brow: (D(105, 159) + D(334, 386)) / 2 / fH,
     cx: (L[234].x + L[454].x) / 2, cy: (L[10].y + L[152].y) / 2
   };
-  const a = cfg.glasses ? 0.4 : 0.7;
-  if (!rs) rs = {...r}; else for (const k in r) rs[k] += (r[k] - rs[k]) * a;
+  const nowMs = performance.now();
+  const dt = lastFaceT ? clamp((nowMs - lastFaceT) / 1000, 0.005, 0.3) : 1 / 30;
+  lastFaceT = nowMs;
+  if (!rs) {
+    rs = {...r}; oeReset();
+    for (const k in r) oeFilter(k, r[k], dt);
+  } else if (+cfg.oneeuro > 0.01) {
+    for (const k in r) rs[k] = oeFilter(k, r[k], dt);
+  } else {
+    const a = cfg.glasses ? 0.4 : 0.7;
+    for (const k in r) rs[k] += (r[k] - rs[k]) * a;
+  }
   if (!N && !calib) startCalib();
   if (calib) {
     calib.push({...rs});
     if (calib.length < 20) return;
     N = avgCalib(calib); calib = null; cA = cB = false;
+    nextAutoCal = performance.now() + 10 * 60 * 1000;
     setStatus('Calibrado.', 'ok');
   }
   setStatus('Rastreando.', 'ok');
@@ -751,21 +976,50 @@ function onResults(res) {
 
 /* ---------- desenho ---------- */
 function pick() {
-  if (!list.length) return null;
+  const pool = list.filter(i => !i.layer);
+  if (!pool.length) return null;
   let ex = S.expr;
-  if (!list.some(i => i.expr === ex)) ex = 'neutro';
+  if (!pool.some(i => i.expr === ex)) ex = 'neutro';
   let ey = T.eyeLvl;
-  if (ey === 1 && !list.some(i => i.eyes === 'meio')) ey = 0;
+  if (ey === 1 && !pool.some(i => i.eyes === 'meio')) ey = 0;
   let mo = S.mouth < 0.2 ? 0 : S.mouth < 0.55 ? 1 : 2;
-  if (mo === 1 && !list.some(i => i.mouth === 'meia')) mo = S.mouth > 0.35 ? 2 : 0;
+  if (mo === 1 && !pool.some(i => i.mouth === 'meia')) mo = S.mouth > 0.35 ? 2 : 0;
   let best = null, bc = 1e9;
-  for (const i of list) {
+  for (const i of pool) {
     const c = (i.expr === ex ? 0 : i.expr === 'qualquer' ? 1 : 100)
       + (i.eyes === 'qualquer' ? 1 : Math.abs(EY[i.eyes] - ey) * 10)
       + (i.mouth === 'qualquer' ? 1 : Math.abs(MO[i.mouth] - mo) * 3);
     if (c < bc) { bc = c; best = i; }
   }
   return best;
+}
+
+function animIdx(it, now) {
+  if (!cfg.anim || !it.anim || it.anim.frames.length < 2) return 0;
+  const t = now % it.anim.total;
+  let acc = 0;
+  for (let i = 0; i < it.anim.durs.length; i++) { acc += it.anim.durs[i]; if (t < acc) return i; }
+  return 0;
+}
+const animBmp = (it, now) => it && it.anim && cfg.anim && it.anim.frames.length > 1 ? it.anim.frames[animIdx(it, now)] : (it && it.bmp);
+function animSig(it, now) { return cfg.anim && it && it.anim && it.anim.frames.length > 1 ? animIdx(it, now) : -1; }
+
+// Camadas (acessórios) ficam por cima e têm parallax próprio, maior quanto a profundidade.
+function drawLayers(w, h, s, mv, now) {
+  const layers = list.filter(it => it.layer).sort((a, b) => (+a.depth || 0) - (+b.depth || 0));
+  for (const it of layers) {
+    if (it.expr !== 'neutro' && it.expr !== 'qualquer' && it.expr !== S.expr) continue;
+    const d = Math.max(0, Math.min(2, +it.depth || 0));
+    const b = animBmp(it, now);
+    if (!b) continue;
+    const k = Math.min(w * 0.9 / b.width, h * 0.9 / b.height);
+    ctx.save();
+    ctx.translate(w / 2 + S.x * 500 * s * mv * d, h / 2 + S.y * 350 * s * mv * d);
+    ctx.rotate(S.roll * mv * d);
+    ctx.translate(S.yaw * 160 * s * mv * d, S.pitch * 200 * s * mv * d);
+    ctx.drawImage(b, -b.width * k / 2, -b.height * k / 2, b.width * k, b.height * k);
+    ctx.restore();
+  }
 }
 
 function drawDefault(s) {
@@ -914,9 +1168,9 @@ function wrStep(dt) {
   WR.lx = S.yaw; WR.lpx = S.x; WR.first = false;
 }
 
-function wrDraw(it, w, h, s, mv) {
+function wrDraw(it, w, h, s, mv, frame) {
   if (!wrInit()) return false;
-  const gl = WR.gl, b = it.bmp;
+  const gl = WR.gl, b = frame || it.bmp;
   wrGrid(Math.max(8, Math.min(32, +cfg.warpq || 20)));
   const tex = wrTex(b);
   if (!tex) return false;
@@ -1007,25 +1261,28 @@ function chosen() {
 function draw(w = cv.width, h = cv.height, opaque = true) {
   if (opaque) { ctx.fillStyle = BG[cfg.bg]; ctx.fillRect(0, 0, w, h); } else ctx.clearRect(0, 0, w, h);
   if (avatarHidden) return;   // sem rosto: deixa só o fundo (janela) ou transparente (Spout)
-  const mv = cfg.move;
+  const mv = cfg.move, now = performance.now();
   const s = Math.min(w / 640, h / 760);
   const it = chosen();
+  const frame = animBmp(it, now);
   if (it && cfg.warp) {
-    try { if (wrDraw(it, w, h, s, mv)) return; }   // malha 2.5D; se falhar, desenha como antes
-    catch (e) { WR.lost = true; WR.ok = false; WR.gl = null; }   // sem WebGL: cai no desenho antigo de vez
+    try {
+      if (wrDraw(it, w, h, s, mv, frame)) { drawLayers(w, h, s, mv, now); return; }   // malha 2.5D + camadas
+    } catch (e) { WR.lost = true; WR.ok = false; WR.gl = null; }   // sem WebGL: cai no desenho antigo de vez
   }
   ctx.save();
   ctx.translate(w / 2 + S.x * 500 * s * mv, h / 2 + S.y * 350 * s * mv);
   if (it) {
-    const b = it.bmp, k = Math.min(w * 0.9 / b.width, h * 0.9 / b.height);
+    const b = frame || it.bmp, k = Math.min(w * 0.9 / b.width, h * 0.9 / b.height);
     ctx.rotate(S.roll * mv); ctx.translate(S.yaw * 160 * s * mv, S.pitch * 200 * s * mv);
     ctx.drawImage(b, -b.width * k / 2, -b.height * k / 2, b.width * k, b.height * k);
   } else drawDefault(s);
   ctx.restore();
+  drawLayers(w, h, s, mv, now);
 }
 
 // só redesenha quando algo muda: avatar parado quase não usa CPU/GPU
-let lastR = 0, lastS = 0, lastDraw = 0, lastRaf = 0, drawMs = 0, spMs = 0, needDraw = false, lastKey = '', shown = '';
+let lastR = 0, lastS = 0, lastDraw = 0, lastRaf = 0, drawMs = 0, spMs = 0, needDraw = false, lastKey = '', lastAnim = '', shown = '';
 function render(now) {
   const dt = Math.min(100, now - lastR || 16); lastR = now;
   if (now - lastS > 1000) {
@@ -1041,7 +1298,7 @@ function render(now) {
     $('micbar').style.width = Math.round(clamp((mic.db + 80) / 80) * 100) + '%';
     $('micdb').textContent = Math.round(Math.max(mic.db, -80)) + ' dB';
   }
-  if ($('dbg').open && now - lastD > 250) {
+  if ($('dbgBox').open && now - lastD > 250) {
     lastD = now;
     document.querySelectorAll('#dbgRows .mt').forEach(r => {
       const v = dbgV[r.dataset.k] || 0;
@@ -1055,6 +1312,8 @@ function render(now) {
   // esconder: conta a partir da última vez que o rosto foi visto (detecção que oscila não esconde quem está na frente).
   // voltar: só com 3 detecções seguidas, para um quadro isolado achado por engano não trazer o avatar de volta.
   const faceOk = face && faceRun >= 3;
+  // recalibração automática: só com o rosto parado, neutro e sem gravação em andamento
+  if (cfg.autocal && !calib && N && nextAutoCal && now > nextAutoCal && faceOk && !train.exp && !forced && detected === 'neutro' && S.expr === 'neutro' && T.mouth < 0.1) startCalib(true);
   const wantHide = cfg.hideidle && running && !train.exp;
   let avChanged = false;
   if (avatarHidden) {
@@ -1075,6 +1334,13 @@ function render(now) {
   S.blinkL = T.blinkL; S.blinkR = T.blinkR; S.expr = forced || detected;
   const key = S.expr + T.eyeLvl + T.blinkL + T.blinkR;
   if (key !== lastKey) { lastKey = key; moved = true; }
+  // imagem animada troca de quadro: força o redesenho só quando o quadro realmente muda
+  let asig = null;
+  if (cfg.anim) {
+    if (cur && cur.anim) asig = animSig(cur, now);
+    for (const l of list) if (l.layer && l.anim && (l.expr === 'neutro' || l.expr === 'qualquer' || l.expr === S.expr)) asig = (asig == null ? '' : asig + '|') + animSig(l, now);
+  }
+  if (asig != null && asig !== lastAnim) { lastAnim = asig; moved = true; }
   if (S.expr !== shown) { shown = S.expr; updateExprUI(); }
   // desenha no máximo a 30 fps; o rastreio e a suavização continuam no ritmo do loop.
   // needDraw guarda o movimento que chegou entre dois quadros: sem isso, uma piscada rápida podia ser perdida
@@ -1250,8 +1516,11 @@ function readZip(u) {   // lê só zips sem compressão, como os que o próprio 
 }
 $('bkExp').onclick = async () => {
   if (!list.length) { $('bkMsg').textContent = 'Não há imagens para exportar.'; return; }
-  const files = [], meta = {versao: 1, itens: {}, perfis: profiles};
-  for (const it of list) { files.push({name: 'imagens/' + it.name, data: new Uint8Array(await it.file.arrayBuffer())}); meta.itens[it.name] = {eyes: it.eyes, mouth: it.mouth, expr: it.expr}; }
+  const files = [], meta = {versao: 2, itens: {}, perfis: profiles};
+  for (const it of list) {
+    files.push({name: 'imagens/' + it.name, data: new Uint8Array(await it.file.arrayBuffer())});
+    meta.itens[it.name] = {eyes: it.eyes, mouth: it.mouth, expr: it.expr, layer: !!it.layer, depth: it.depth == null ? 1 : it.depth, mime: it.file.type || mimeOfName(it.name)};
+  }
   files.push({name: 'marcacoes.json', data: new TextEncoder().encode(JSON.stringify(meta, null, 1))});
   download('mini-vtuber-backup.zip', makeZip(files));
   $('bkMsg').textContent = list.length + ' imagens exportadas com as marcações.';
@@ -1265,8 +1534,9 @@ $('bkFile').onchange = async e => {
     const files = [], tags = {};
     for (const x of entries) {
       if (!x.name.startsWith('imagens/')) continue;
-      const name = x.name.slice(8); files.push(new File([x.data], name, {type: 'image/png'}));
-      tags[name] = meta.itens[name] || guess(name);
+      const name = x.name.slice(8), tag = meta.itens[name] || guess(name);
+      files.push(new File([x.data], name, {type: tag.mime || mimeOfName(name)}));
+      tags[name] = tag;
     }
     if (meta.perfis && typeof meta.perfis === 'object') { profiles = meta.perfis; saveProf(); renderTrain(); }
     if (!files.length) throw new Error('Nenhuma imagem encontrada no backup.');
@@ -1274,6 +1544,91 @@ $('bkFile').onchange = async e => {
     $('bkMsg').textContent = files.length + ' imagens importadas.';
   } catch (err) { $('bkMsg').textContent = 'Erro ao importar: ' + err.message; }
 };
+
+/* ---------- perfis de avatar (IndexedDB) ---------- */
+function applyCfg(obj) {
+  if (!obj || typeof obj !== 'object') return;
+  for (const id of IDS) {
+    if (!(id in obj)) continue;
+    const e = $(id);
+    if (e.type === 'checkbox') e.checked = !!obj[id]; else e.value = obj[id];
+  }
+  if ('camsel' in obj) { wantCam = obj.camsel || ''; $('camsel').value = wantCam; }
+  if ('micsel' in obj) { wantMic = obj.micsel || ''; $('micsel').value = wantMic; }
+  readCfg(); saveCfg(); syncUI();
+  vid.classList.toggle('show', cfg.showcam);
+  oeReset();
+  applySpout();
+  if (cfg.mic && !mic.on) micStart(); else if (!cfg.mic && mic.on) micStop();
+}
+async function profRender() {
+  const box = $('profList');
+  if (!box) return;
+  box.textContent = '';
+  let recs = [];
+  try { recs = (await idbProf('readonly', s => s.getAll())) || []; } catch (e) { return; }
+  recs.sort((a, b) => (b.at || 0) - (a.at || 0));
+  for (const rec of recs) {
+    const r = document.createElement('div'); r.className = 'profrow';
+    const n = document.createElement('span');
+    n.textContent = rec.name;
+    const s = document.createElement('small');
+    s.textContent = ' ' + (rec.imgs ? rec.imgs.length : 0) + ' imagens · ' + new Date(rec.at || Date.now()).toLocaleDateString('pt-BR');
+    n.appendChild(s);
+    const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Carregar'; b.onclick = () => profLoad(rec.name);
+    const x = document.createElement('button'); x.className = 'btn'; x.textContent = '×'; x.title = 'Apagar perfil'; x.setAttribute('aria-label', 'Apagar perfil ' + rec.name);
+    x.onclick = async () => {
+      if (!confirm('Apagar o perfil "' + rec.name + '"? As imagens dele saem do armazenamento.')) return;
+      await idbProf('readwrite', st => st.delete(rec.name)).catch(() => {});
+      profRender();
+    };
+    r.append(n, b, x); box.appendChild(r);
+  }
+  if (!recs.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Nenhum perfil salvo ainda.'; box.appendChild(p); }
+}
+async function profSaveCurrent() {
+  const name = $('profName').value.trim();
+  if (!name) { $('profMsg').textContent = 'Dê um nome ao perfil antes de salvar.'; return; }
+  if (!db || !list.length) { $('profMsg').textContent = 'O armazenamento não está disponível ou não há imagens para salvar.'; return; }
+  const old = await idbProf('readonly', s => s.get(name)).catch(() => null);
+  if (old && !confirm('Já existe um perfil chamado "' + name + '". Substituir?')) return;
+  const rec = {
+    name, at: Date.now(), versao: 1,
+    cfg: {...cfg, camsel: wantCam, micsel: wantMic},
+    train: JSON.parse(JSON.stringify(profiles)),
+    imgs: list.map(it => ({name: it.name, file: it.file, eyes: it.eyes, mouth: it.mouth, expr: it.expr, layer: !!it.layer, depth: it.depth == null ? 1 : it.depth}))
+  };
+  try {
+    await idbProf('readwrite', s => s.put(rec));
+    $('profMsg').textContent = 'Perfil "' + name + '" salvo com ' + list.length + ' imagens e os ajustes atuais.';
+    profRender();
+  } catch (e) { $('profMsg').textContent = 'Não consegui salvar o perfil: ' + e.message; }
+}
+async function profLoad(name) {
+  if (!confirm('Carregar o perfil "' + name + '"? As imagens e ajustes atuais serão substituídos (exporte um backup antes se precisar).')) return;
+  let rec;
+  try { rec = await idbProf('readonly', s => s.get(name)); } catch (e) { $('profMsg').textContent = 'Erro ao carregar: ' + e.message; return; }
+  if (!rec) { $('profMsg').textContent = 'Perfil não encontrado.'; return; }
+  if (running) stop();
+  list.forEach(freeItem); list.length = 0;
+  const built = (await mapLimit(rec.imgs || [], 2, r => build(r).catch(() => null))).filter(Boolean);
+  list.push(...built);
+  // o perfil vira o conjunto atual também no armazenamento: ao reabrir o app, ele continua carregado
+  await idb('readwrite', s => {
+    s.clear();
+    for (const it of list) s.put({name: it.name, file: it.file, eyes: it.eyes, mouth: it.mouth, expr: it.expr, layer: !!it.layer, depth: it.depth == null ? 1 : it.depth});
+  }).catch(() => {});
+  sortList(); renderList(); touch();
+  profiles = rec.train && typeof rec.train === 'object' ? rec.train : {};
+  saveProf(); renderTrain();
+  applyCfg(rec.cfg);
+  $('profName').value = name;
+  $('profMsg').textContent = 'Perfil "' + name + '" carregado com ' + list.length + ' imagens.';
+  if (cfg.auto) start();
+}
+$('profSave').onclick = profSaveCurrent;
+$('profName').addEventListener('keydown', e => { if (e.key === 'Enter') profSaveCurrent(); });
+
 
 /* ---------- Spout (só no app Electron) ---------- */
 const sp = (typeof window !== 'undefined' && window.spout) || null;
@@ -1422,18 +1777,194 @@ for (const [k, lab, tick] of [['feliz', 'feliz', 0.6], ['triste', 'triste', 0.6]
   if (tick) { const u = document.createElement('u'); u.style.left = (tick * 100 - 1) + '%'; b.appendChild(u); }
   r.append(l, b, document.createElement('output')); $('dbgRows').appendChild(r);
 }
-if (typeof window !== 'undefined' && window.desktop) window.desktop.onShortcut(n => {
+/* ---------- ações (atalhos e controle) ---------- */
+const D = (typeof window !== 'undefined' && window.desktop) || null;
+const ACTIONS = [
+  ['expr1', 'Expressão 1', 'Força a expressão 1'],
+  ['expr2', 'Expressão 2', 'Força a expressão 2'],
+  ['expr3', 'Expressão 3', 'Força a expressão 3'],
+  ['expr4', 'Expressão 4', 'Força a expressão 4'],
+  ['expr5', 'Expressão 5', 'Força a expressão 5'],
+  ['expr6', 'Expressão 6', 'Força a expressão 6'],
+  ['expr7', 'Expressão 7', 'Força a expressão 7'],
+  ['release', 'Soltar expressão', 'Volta ao reconhecimento automático'],
+  ['panel', 'Mostrar ou esconder', 'Alterna o painel lateral'],
+  ['calibrate', 'Calibrar rosto', 'Refaz a calibração na hora']
+];
+function doAction(n) {
   if (n === 'panel') document.body.classList.toggle('hide');
   else if (n === 'release') setForced(null);
-  else if (n.startsWith('expr')) { const x = EXPR[+n.slice(4) - 1]; setForced(forced === x ? null : x); }
-});
+  else if (n === 'calibrate') startCalib(false);
+  else if (n && n.startsWith('expr')) { const x = EXPR[+n.slice(4) - 1]; if (x) setForced(forced === x ? null : x); }
+}
+if (D && D.onShortcut) D.onShortcut(doAction);
+
+/* ---------- atalhos globais configuráveis ---------- */
+let scMap = {}, scDefaults = {}, scListening = null;
+function scMsg(t, bad) { const e = $('scMsg'); e.textContent = t; e.classList.toggle('bad', !!bad); }
+function scRender() {
+  const box = $('shortcutRows'); if (!box) return;
+  box.textContent = '';
+  for (const [id, label, desc] of ACTIONS) {
+    const row = document.createElement('div'); row.className = 'scrow';
+    const span = document.createElement('span'); span.textContent = label;
+    const small = document.createElement('small'); small.textContent = desc; span.appendChild(small);
+    const b = document.createElement('button'); b.className = 'keybtn'; b.textContent = scMap[id] || '—'; b.title = 'Clique e aperte a combinação';
+    b.onclick = () => scCapture(id, b);
+    row.append(span, b); box.appendChild(row);
+  }
+}
+function accKey(e) {
+  const map = {ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', ' ': 'Space', Enter: 'Return', Esc: 'Escape', Delete: 'Delete', Backspace: 'Backspace', Tab: 'Tab', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', Insert: 'Insert'};
+  let k = map[e.key] || e.key;
+  if (k.length === 1 && /[a-z]/i.test(k)) k = k.toUpperCase();
+  return k;
+}
+function scCapture(id, btn) {
+  if (!D || !D.setShortcuts || scListening) return;
+  scListening = id;
+  btn.classList.add('listen'); btn.textContent = 'Aperte a combinação…';
+  const cleanup = () => { removeEventListener('keydown', onKey, true); scListening = null; };
+  const onKey = async e => {
+    e.preventDefault(); e.stopPropagation();
+    if (e.key === 'Escape') { cleanup(); scRender(); scMsg('Alteração cancelada.'); return; }
+    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+    const mods = [];
+    if (e.ctrlKey) mods.push('Control');
+    if (e.altKey) mods.push('Alt');
+    if (e.shiftKey) mods.push('Shift');
+    if (e.metaKey) mods.push('Super');
+    if (!mods.length) { scMsg('Use pelo menos Ctrl, Alt ou Windows junto com a tecla.', true); return; }
+    const key = accKey(e);
+    if (!key || key === 'Dead' || key === 'Unidentified') { scMsg('Tecla não reconhecida; tente outra.', true); return; }
+    cleanup();
+    const acc = mods.join('+') + '+' + key;
+    btn.textContent = 'Salvando…';
+    try {
+      const r = await D.setShortcuts({...scMap, [id]: acc});
+      if (r && r.ok) { scMap = r.shortcuts; scMsg('Atalho salvo: ' + acc + '.'); }
+      else { const er = r && r.errors && r.errors[0]; scMsg('Não deu: ' + acc + ' (' + (er ? er.reason : 'em uso ou inválido') + '). O atalho anterior foi mantido.', true); }
+    } catch (err) { scMsg('Não consegui salvar o atalho: ' + err.message, true); }
+    scRender();
+  };
+  addEventListener('keydown', onKey, true);
+}
+async function scInit() {
+  if (!D || !D.getShortcuts) {
+    $('shortcutRows').textContent = '';
+    $('scReset').disabled = true;
+    scMsg('Os atalhos globais só funcionam no app instalado (Electron), não no navegador.', true);
+    return;
+  }
+  try {
+    const r = await D.getShortcuts();
+    scMap = r.shortcuts || {}; scDefaults = r.defaults || {};
+    scRender();
+  } catch (e) { scMsg('Não consegui ler os atalhos: ' + e.message, true); }
+}
+$('scReset').onclick = async () => {
+  if (!D || !D.setShortcuts) return;
+  try { const r = await D.setShortcuts(scDefaults); if (r && r.ok) { scMap = r.shortcuts; scMsg('Atalhos padrão restaurados.'); } scRender(); }
+  catch (e) { scMsg('Não consegui restaurar: ' + e.message, true); }
+};
+
+/* ---------- controle (gamepad / pedal) ---------- */
+let padMap = {};
+try { padMap = JSON.parse(localStorage.getItem('mvt-pad') || '{}') || {}; } catch (e) { padMap = {}; }
+const padSave = () => { try { localStorage.setItem('mvt-pad', JSON.stringify(padMap)); } catch (e) {} };
+function padRender() {
+  const box = $('padRows'); if (!box) return;
+  box.textContent = '';
+  for (const [id, label] of ACTIONS) {
+    const row = document.createElement('div'); row.className = 'padrow';
+    const span = document.createElement('span'); span.textContent = label;
+    const sel = document.createElement('select');
+    sel.add(new Option('Nenhum', ''));
+    for (let i = 0; i < 16; i++) sel.add(new Option('Botão ' + i, String(i)));
+    sel.value = padMap[id] == null ? '' : String(padMap[id]);
+    sel.onchange = () => { if (sel.value === '') delete padMap[id]; else padMap[id] = sel.value; padSave(); };
+    row.append(span, sel); box.appendChild(row);
+  }
+}
+let padPrev = {};
+setInterval(() => {
+  if (!cfg.pad || !navigator.getGamepads) return;
+  const gps = navigator.getGamepads();
+  for (const gp of gps) {
+    if (!gp) continue;
+    for (const [id, bi] of Object.entries(padMap)) {
+      const b = gp.buttons[+bi];
+      if (!b) continue;
+      const key = gp.index + ':' + bi;
+      if (b.pressed && !padPrev[key]) doAction(id);
+      padPrev[key] = b.pressed;
+    }
+  }
+}, 80);
+
+/* ---------- janela (bandeja, topo, iniciar junto) ---------- */
+function winApply(s) {
+  if (!s) return;
+  $('wintop').checked = !!s.alwaysOnTop;
+  $('winboot').checked = !!s.startWithWindows;
+  $('wintray').checked = !!s.closeToTray;
+  $('winboot').disabled = !(s.supported && s.supported.startWithWindows);
+  $('wintray').disabled = !(s.supported && s.supported.closeToTray);
+  const w = [];
+  if (s.platform === 'linux') w.push('No Linux, o app usa captura de janela + chroma key; a bandeja e o iniciar com o Windows ficam desligados.');
+  else w.push('A bandeja deixa o app e o Spout rodando depois de fechar a janela.');
+  if (s.platform === 'win32' && !(s.supported && s.supported.startWithWindows)) w.push('“Iniciar com o Windows” só aparece no app instalado.');
+  if (s.wayland) w.push('Wayland: os atalhos globais usam o portal do desktop; se o seu ambiente não tiver portal, use o gamepad ou a janela em foco.');
+  $('winHint').textContent = w.join(' ');
+  $('winHint').style.color = '';
+}
+async function winSet(patch) {
+  if (!D || !D.setWin) return;
+  try { winApply(await D.setWin(patch)); }
+  catch (e) { $('winHint').textContent = 'Não consegui aplicar: ' + e.message; $('winHint').style.color = '#ff9a9a'; }
+}
+$('wintop').onchange = () => winSet({alwaysOnTop: $('wintop').checked});
+$('winboot').onchange = () => winSet({startWithWindows: $('winboot').checked});
+$('wintray').onchange = () => winSet({closeToTray: $('wintray').checked});
+async function winInit() {
+  if (!D || !D.getWin) {
+    for (const id of ['wintop', 'winboot', 'wintray']) $(id).disabled = true;
+    $('winHint').textContent = 'Estas opções só funcionam no app instalado (Electron).';
+    return;
+  }
+  try { winApply(await D.getWin()); if (D.onWinChanged) D.onWinChanged(winApply); }
+  catch (e) { $('winHint').textContent = 'Não consegui ler as opções da janela: ' + e.message; }
+}
+
+/* ---------- atualizações ---------- */
+let updInfo = null;
+function updMsg(t, bad) { const e = $('updMsg'); e.textContent = t; e.style.color = bad ? '#ff9a9a' : ''; }
+async function updCheck(force) {
+  if (!D || !D.checkUpdate) { updMsg('A checagem de atualizações só funciona no app instalado.', true); return; }
+  $('updNow').disabled = true; $('updNow').textContent = 'Verificando…';
+  try {
+    const r = await D.checkUpdate(!!force);
+    if (!r || !r.ok) updMsg('Não consegui verificar agora' + (r && r.error ? ': ' + r.error : '.') + ' Tente mais tarde.', true);
+    else if (!r.latest) updMsg('Ainda não há versões publicadas no GitHub. Você está na ' + r.current + '.');
+    else if (r.newer) {
+      updInfo = r;
+      $('updBox').hidden = false;
+      $('updText').textContent = 'Versão ' + r.latest + ' disponível. Você está na ' + r.current + '.';
+      updMsg('Atualização disponível: ' + r.latest + '.');
+    } else { $('updBox').hidden = true; updMsg('Você está na versão mais nova (' + r.current + ').'); }
+  } catch (e) { updMsg('Erro ao verificar: ' + e.message, true); }
+  finally { $('updNow').disabled = false; $('updNow').textContent = 'Verificar atualizações agora'; }
+}
+$('updNow').onclick = () => updCheck(true);
+$('updGo').onclick = () => { if (updInfo && updInfo.url) window.open(updInfo.url, '_blank'); };
+
 $('openConv').onclick = () => window.desktop && window.desktop.openConverter ? window.desktop.openConverter() : window.open('conversor.html', '_blank');
 if (window.desktop && window.desktop.onImages) window.desktop.onImages(files => {
   tab('imgs');
   addFiles(files.map(f => new File([f.data], f.name, {type: 'image/png'})), {wizard: false});
 });
 $('start').onclick = () => running ? stop() : start();
-$('calib').onclick = startCalib;
+$('calib').onclick = () => startCalib(false);
 $('eco').onclick = () => {
   const set = (id, v) => {
     const e = $(id), cur = e.type === 'checkbox' ? e.checked : e.value;
@@ -1457,6 +1988,7 @@ $('resetCfg').onclick = () => {
 };
 $('hidePanel').onclick = () => document.body.classList.add('hide');
 addEventListener('keydown', e => {
+  if (scListening) return;
   if (train.exp && e.key === 'Escape') { trainCancel('Gravação cancelada.'); return; }
   if (!$('wizard').hidden) {
     if (e.key === 'ArrowRight') $('wnext').click();
@@ -1473,10 +2005,21 @@ addEventListener('keydown', e => {
 });
 
 (async function init() {
+  scInit(); padRender(); winInit();
+  if (D && D.appInfo) {
+    D.appInfo().then(i => {
+      updMsg('Versão ' + i.version + '.');
+      if (cfg.checkupd) setTimeout(() => updCheck(false), 1500);
+    }).catch(() => {});
+  } else updMsg('Versão web: a checagem de atualizações fica no app instalado.');
   try {
     db = await new Promise((res, rej) => {
-      const r = indexedDB.open('mvt', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('imgs', {keyPath: 'name'});
+      const r = indexedDB.open('mvt', 2);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        if (!d.objectStoreNames.contains('imgs')) d.createObjectStore('imgs', {keyPath: 'name'});
+        if (!d.objectStoreNames.contains('profiles')) d.createObjectStore('profiles', {keyPath: 'name'});
+      };
       r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
     });
     const recs = (await idb('readonly', s => s.getAll())) || [];
@@ -1484,6 +2027,7 @@ addEventListener('keydown', e => {
     sortList(); renderList(); touch();
   } catch (e) { db = null; }
   if (!db) $('imgNote').hidden = false;
+  profRender();
   applySpout();
   if (cfg.mic) micStart(); else micList();
   if (cfg.auto) start();

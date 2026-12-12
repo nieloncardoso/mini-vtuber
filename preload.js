@@ -6,7 +6,14 @@ contextBridge.exposeInMainWorld('desktop', {
   onShortcut: cb => ipcRenderer.on('shortcut', (_e, n) => cb(n)),
   openConverter: () => ipcRenderer.send('open-converter'),
   sendImages: files => ipcRenderer.send('images-from-converter', files),
-  onImages: cb => ipcRenderer.on('images', (_e, files) => cb(files))
+  onImages: cb => ipcRenderer.on('images', (_e, files) => cb(files)),
+  getWin: () => ipcRenderer.invoke('win:get'),
+  setWin: patch => ipcRenderer.invoke('win:set', patch),
+  onWinChanged: cb => ipcRenderer.on('win:changed', (_e, s) => cb(s)),
+  getShortcuts: () => ipcRenderer.invoke('shortcuts:get'),
+  setShortcuts: map => ipcRenderer.invoke('shortcuts:set', map),
+  checkUpdate: force => ipcRenderer.invoke('update:check', force),
+  appInfo: () => ipcRenderer.invoke('app:info')
 });
 
 // Canal direto com a janela do Spout: quando existe, o quadro vai de uma janela para a outra

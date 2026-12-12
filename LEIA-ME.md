@@ -2,6 +2,18 @@
 
 Rastreio facial leve, avatar em PNG com **movimento 2.5D**, **conversor de estados** (olhos e bocas a partir de 1 PNG) e saída para a OBS — **Spout2 no Windows** ou **captura de janela + chroma key no Linux** — tudo em um só programa.
 
+## Novidades da 1.6.0
+
+- **Rastreio novo (Face Landmarker)**, mais preciso, com o Face Mesh clássico como reserva. O modelo vai junto no pacote e funciona offline.
+- **Estabilização One Euro** no lugar do antigo filtro fixo: menos tremor com o rosto parado e sem atrasar movimentos rápidos.
+- **Imagens animadas**: GIF, APNG e WebP tocam no avatar.
+- **Camadas 2.5D**: chapéu, óculos ou cabelo por cima do avatar, cada camada com profundidade própria.
+- **Perfis de avatar**: salva e troca personagem inteiro (imagens, ajustes e treinos) sem reimportar nada.
+- **Atalhos configuráveis** e **controle/pedal USB** (gamepad) para trocar expressão e esconder o painel.
+- **Janela**: sempre no topo, fechar para a bandeja e iniciar com o Windows.
+- **Recalibração automática** a cada 10 minutos e **aviso de atualização** (só avisa e abre a página; não instala sozinho).
+- **Wayland**: atalhos globais pelo portal do desktop, quando o ambiente oferece.
+
 ## Gerar o executável (.exe)
 
 **Jeito rápido:** dê dois cliques em `construir-exe.bat` (precisa do Node.js LTS). Ele instala tudo, gera o programa e abre a pasta `dist`.
@@ -26,8 +38,8 @@ Faça isso **no Windows**, uma vez.
        npm run dist
 
    Saída na pasta `dist\`:
-   - `MiniVTuber-instalador-1.5.0.exe` (instala, cria atalho)
-   - `MiniVTuber-portatil-1.5.0.exe` (roda direto, sem instalar)
+   - `MiniVTuber-instalador-1.6.0.exe` (instala, cria atalho)
+   - `MiniVTuber-portatil-1.6.0.exe` (roda direto, sem instalar)
 
    Só quer a pasta com o .exe, sem instalador? Use `npm run dist:pasta` (sai em `dist\win-unpacked\Mini VTuber.exe`).
 
@@ -45,19 +57,19 @@ O Linux usa o mesmo código, sem o Spout. O pacote **precisa ser gerado no Linux
        npm run dist:linux
 
 3. Saída na pasta `dist/`:
-   - `MiniVTuber-1.5.0-linux.AppImage` (roda direto)
-   - `MiniVTuber-1.5.0-linux.deb` (instala no menu)
+   - `MiniVTuber-1.6.0-linux.AppImage` (roda direto)
+   - `MiniVTuber-1.6.0-linux.deb` (instala no menu)
 
    Se o AppImage não abrir por falta de FUSE:
 
-       chmod +x MiniVTuber-1.5.0-linux.AppImage
-       ./MiniVTuber-1.5.0-linux.AppImage --appimage-extract-and-run
+       chmod +x MiniVTuber-1.6.0-linux.AppImage
+       ./MiniVTuber-1.6.0-linux.AppImage --appimage-extract-and-run
 
    Se aparecer erro de sandbox (Ubuntu 24.04 / Mint 22), use o `.deb` ou rode com `--no-sandbox`.
 
    Ou use o atalho `construir-linux.sh` (dá `chmod +x` nele antes).
 
-No Linux não existe Spout. A saída para a OBS é por **Captura de Janela + Chroma Key** (veja abaixo). Os atalhos globais funcionam em sessão **X11** (o Mint usa X11 por padrão); no Wayland eles podem não funcionar.
+No Linux não existe Spout. A saída para a OBS é por **Captura de Janela + Chroma Key** (veja abaixo). Os atalhos globais funcionam em sessão **X11**; no **Wayland** eles dependem do portal `GlobalShortcutsPortal` do desktop (o app já ativa esse portal). Se o ambiente não tiver o portal, use X11, o controle/pedal ou os atalhos com a janela em foco.
 
 Também dá para gerar as duas versões automaticamente pelo GitHub Actions: o workflow `.github/workflows/build.yml` monta o Windows e o Linux a cada tag `v*` ou quando você clica em "Run workflow".
 
@@ -69,10 +81,15 @@ Também dá para gerar as duas versões automaticamente pelo GitHub Actions: o w
 
 ## Usar na live
 
-- **Ligar câmera**, deixe o rosto relaxado e o app calibra sozinho (botão "Calibrar rosto" refaz).
+- **Ligar câmera**, deixe o rosto relaxado e o app calibra sozinho (botão "Calibrar rosto" refaz). Na 1.6.0 a calibração é refeita sozinha a cada 10 minutos, quieta, só com o rosto neutro e sem gravação — útil em lives longas.
+- **Rastreio**: em Ajustes, "Rastreio facial", escolha **Automático** (tenta o Face Landmarker e cai para o clássico se precisar), **Novo (Face Landmarker)** ou **Clássico (leve)**. O rastreio novo entende melhor olhos, boca e inclinação; o clássico gasta menos. A troca pode ser feita com a câmera ligada.
+- **Estabilização One Euro**: em Ajustes, "Suavização". Em 1 ela reduz o tremor sem atrasar; em 0 desliga. Se o avatar parecer "atrasado" em movimentos rápidos, diminua.
 - **Sair da cadeira**: se o rosto sumir da câmera, o avatar some sozinho depois de 2 segundos e volta quando você reaparece. Dá para mudar o tempo ou desligar em Ajustes, "Esconder o avatar quando eu sair". Com o Spout, ele fica transparente; na captura de janela, fica só o fundo do chroma key.
 - **Movimento 2.5D (novo)**: em Ajustes, "Movimento 2.5D". A sua imagem vira uma malha WebGL e ganha parallax ao virar a cabeça, respiração parada e balanço de cabelo/roupa com atraso (mola). Vem ligado; dá para ajustar a intensidade, desligar a respiração, controlar a mola e escolher a malha (12×12 leve, 20×20 normal, 28×28 alta). Custo medido no Spout 512: ~2,5 ms por quadro (incluindo a leitura dos pixels); na prévia é bem menos. Se o avatar for só a cabeça, desligue a "Respiração parada" e deixe a mola em 0,3–0,6. Se algo estranhar, desligue e o desenho volta a ser o rígido de antes.
 - **Imagens**: arraste seus PNGs, ou use "Gerar olhos e bocas a partir de 1 PNG" para abrir o conversor. No conversor, marque olho 1, olho 2 e boca, e clique em **Enviar para o Mini VTuber**: as 9 imagens entram já classificadas.
+- **Imagens animadas (GIF, APNG, WebP)**: arraste como qualquer imagem. O avatar toca a animação e, quando ela tem transparência, o fundo continua transparente. Arquivos muito grandes são recusados para não pesar; se a animação passar de ~12 MP ou 80 quadros, reduza antes.
+- **Camadas 2.5D**: importe a imagem do chapéu/óculos/cabelo e, na lista, marque **Camada** e ajuste a **Profundidade** (0 a 2). Camadas são desenhadas por cima do avatar e ganham mais parallax quanto maior a profundidade. Elas também podem ter expressão própria ("qualquer" mostra sempre). Para esconder uma camada, desmarque a caixinha.
+- **Perfis de avatar**: em Ajustes, "Perfis", dê um nome e clique em **Salvar perfil atual**. O perfil guarda imagens, ajustes e treinos. Para trocar de personagem, selecione e **Carregar** (ele substitui a lista atual depois de confirmar).
 - **OBS por Spout (fundo transparente, Windows)**: Ajustes, "Spout (OBS)", ligue "Enviar avatar com fundo transparente". Na OBS, adicione a fonte **Spout2 Capture** (plugin obs-spout2-plugin) e escolha "Mini VTuber".
 - **PC mais fraco**: os padrões são 768 px de imagem e Spout 512; o desenho é limitado a 30 fps. Em Ajustes, o botão **Modo econômico** aplica de uma vez 768 px, Spout 512, rastreio em 12 FPS, malha 2.5D leve e prévia escondida. Para mais qualidade, aumente para 1024/720; 1536 e 1080 pesam mais.
 - **Ajustes mais fáceis**: os títulos das seções ficam fixos no topo enquanto você rola. No fim, **Restaurar ajustes padrão** volta tudo sem apagar imagens nem treinos. Em telas com escala do Windows (125%/150%), o avatar é desenhado na resolução real, mais nítido.
@@ -84,7 +101,10 @@ Também dá para gerar as duas versões automaticamente pelo GitHub Actions: o w
 - **Backup**: na aba Imagens, "Exportar backup" salva todas as imagens com as marcações num .zip; "Importar backup" restaura (útil ao trocar de PC).
 - **Câmera do celular**: use DroidCam, Iriun ou similar no PC e escolha a câmera em Ajustes. Se a escolhida estiver em uso, o app avisa e mantém a anterior.
 - **Expressões**: feliz, surpreso, bravo, triste, piscadinha, beijinho e **medo**. Para usar suas imagens de medo, inclua "medo" no nome do arquivo (ou no prefixo do conversor) ou escolha no assistente.
-- **Atalhos globais** (funcionam com o jogo aberto): Ctrl+Shift+F1 a F7 forçam a expressão, Ctrl+Shift+F8 solta, Ctrl+Shift+F9 mostra/esconde o painel. (Não usam Ctrl+Alt de propósito: no Windows o AltGr conta como Ctrl+Alt e atrapalharia digitar ², ³, £ e ¢.)
+- **Atalhos globais** (funcionam com o jogo aberto): Ctrl+Shift+F1 a F7 forçam a expressão, Ctrl+Shift+F8 solta, Ctrl+Shift+F9 mostra/esconde o painel. Na 1.6.0 dá para **trocar as teclas** em Ajustes, "Atalhos globais": clique na tecla mostrada e aperte a combinação (salva na hora). Se alguma combinação já estiver em uso por outro programa, o app avisa e mantém a anterior. (Não use Ctrl+Alt: no Windows o AltGr conta como Ctrl+Alt e atrapalharia digitar ², ³, £ e ¢.)
+- **Controle ou pedal USB**: em Ajustes, "Controle (gamepad)", ligue **Usar controle** e escolha o botão de cada ação na lista. Funciona com gamepad comum (Xbox, PS, genérico) e pedais USB que se apresentam como controle. Serve para trocar de expressão sem soltar o mouse.
+- **Janela**: em Ajustes, "Janela", ligue **Sempre no topo** (Windows e Linux). No Windows, também dá para ligar **Fechar para a bandeja** e **Iniciar com o Windows**. Com a bandeja ligada, fechar a janela não encerra o app; clique no ícone para voltar ou use **Sair** no menu.
+- **Atualizações**: o app consulta a página de Releases do GitHub ao abrir (dá para desligar em Ajustes). Se houver versão nova, mostra um aviso com o link para baixar; ele **não instala nada sozinho**.
 
 ## Live2D de verdade (opcional)
 
@@ -94,7 +114,7 @@ O 2.5D já dá parallax, respiração e mola usando as imagens atuais. Se um dia
 
 | Arquivo | Função |
 |---|---|
-| `main.js` | Janelas, atalhos globais, protocolo `app://`, ponte do Spout |
+| `main.js` | Janelas, bandeja, atalhos globais, protocolo `app://`, checagem de atualização, Wayland e ponte do Spout |
 | `preload.js` | Ponte segura entre a página e o app (inclui a plataforma) |
 | `spout.js` | Saída Spout2 (módulo nativo `@napolab/texture-bridge-core`, via janela offscreen; só Windows) |
 | `spout-preload.js`, `app/spout-out.html` | Janela invisível que entrega a textura da GPU ao Spout |
@@ -105,7 +125,8 @@ O 2.5D já dá parallax, respiração e mola usando as imagens atuais. Se um dia
 | `construir-exe.bat` | Gera o `.exe` no Windows |
 | `construir-linux.sh` | Gera AppImage/.deb no Linux |
 | `.github/workflows/build.yml` | Monta as duas versões no GitHub Actions |
-| `app/vendor/mediapipe/` | Rastreador facial offline (MediaPipe Face Mesh 0.4.1633559619) |
+| `app/vendor/mediapipe/` | Rastreador facial clássico offline (MediaPipe Face Mesh) |
+| `app/vendor/vision/` | Face Landmarker offline (MediaPipe Tasks Vision, wasm e modelo `.task`) |
 | `stickers_twitch/` | PNGs de exemplo para testar o avatar |
 | `build/icon.png` | Ícone do app |
 
