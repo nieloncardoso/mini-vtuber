@@ -1,44 +1,88 @@
-# Mini VTuber
+<p align="center">
+  <img src="docs/preview.png" alt="Mini VTuber com avatar em PNG sobre fundo verde e o painel de ajustes ao lado" width="900">
+</p>
 
-Avatar VTuber em PNG com **rastreio facial leve**, **movimento 2.5D** e **conversor de estados** (olhos e bocas a partir de 1 PNG). Roda no **Windows** e no **Linux**, com saída para a OBS.
+<h1 align="center">Mini VTuber</h1>
 
-- **Windows:** saída por **Spout2** (fundo transparente, sem chroma key).
-- **Linux:** saída por **Captura de Janela + Chroma Key** (o Spout é DirectX e não existe no Linux).
+<p align="center">
+  Avatar VTuber em PNG com <b>rastreio facial leve</b>, <b>movimento 2.5D</b> e <b>conversor de estados</b>.<br>
+  Windows com Spout2 · Linux com captura de janela + chroma key.
+</p>
 
-O avatar é só a cabeça: o app move, inclina e dá parallax na imagem, sem precisar de modelo Live2D.
+<p align="center">
+  <img alt="Windows" src="https://img.shields.io/badge/Windows-10%2F11-0078D4?logo=windows&logoColor=white">
+  <img alt="Linux" src="https://img.shields.io/badge/Linux-x64-FCC624?logo=linux&logoColor=black">
+  <img alt="Electron" src="https://img.shields.io/badge/Electron-44-47848F?logo=electron&logoColor=white">
+  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.5.0-7C3AED">
+</p>
+
+## O que é
+
+O Mini VTuber é um app de desktop que transforma seus desenhos em um avatar animado para lives, chamadas e gravações. Ele usa a webcam para acompanhar o seu rosto e move a imagem em tempo real — sem modelo 3D e sem enviar nada para a internet.
+
+Foi feito para ser leve: roda em PC modesto, funciona offline e tem um **modo econômico** para quando o jogo estiver pesando.
+
+## Funcionalidades
+
+- **Rastreio facial offline** com MediaPipe Face Mesh: olhos, boca, sobrancelhas, inclinação e direção do rosto.
+- **Movimento 2.5D**: a imagem vira uma malha WebGL e ganha parallax, respiração e balanço de cabelo/roupa com atraso.
+- **Conversor de estados**: gera olhos e bocas a partir de um único PNG.
+- **Expressões**: feliz, surpreso, bravo, triste, piscadinha, beijinho e medo, com treino do seu próprio jeito de fazer cada cara.
+- **Boca pela voz**: abre a boca quando você fala, usando o microfone.
+- **Atalhos globais**: trocam a expressão e mostram/escondem o painel mesmo com o jogo em primeiro plano.
+- **Saída para OBS**: Spout2 no Windows; captura de janela + chroma key no Linux.
+- **Modo econômico**: reduz resolução, FPS e malha de uma vez.
 
 ## Baixar
 
-Pegue a versão pronta em **Releases** (quando publicada) ou gere você mesmo:
+Os arquivos prontos ficam na aba **[Releases](https://github.com/nieloncardoso/mini-vtuber/releases)**.
 
 | Sistema | Arquivo | Como usar |
 |---|---|---|
-| Windows | `MiniVTuber-instalador-1.5.0.exe` | Instala e cria atalho |
+| Windows | `MiniVTuber-instalador-1.5.0.exe` | Instala e cria atalho no menu Iniciar |
 | Windows | `MiniVTuber-portatil-1.5.0.exe` | Roda direto, sem instalar |
 | Linux | `MiniVTuber-1.5.0-linux.AppImage` | `chmod +x` e execute |
 | Linux | `MiniVTuber-1.5.0-linux.deb` | `sudo apt install ./MiniVTuber-1.5.0-linux.deb` |
 
-## Como usar na OBS
+> Se a Release ainda não estiver publicada, use a seção **Gerar os executáveis** abaixo.
 
-### Windows (Spout)
+## Começar rápido
 
-1. Abra o Mini VTuber e importe seus PNGs.
-2. Em **Ajustes → Spout (OBS)**, ligue **Enviar avatar com fundo transparente**.
-3. Na OBS, adicione a fonte **Spout2 Capture** e escolha **Mini VTuber**.
-4. Precisa do plugin [obs-spout2-plugin](https://github.com/Off-World-Live/obs-spout2-plugin).
+1. Abra o Mini VTuber.
+2. Arraste os PNGs do avatar para a janela (ou clique na área de importação).
+3. Ligue a câmera e deixe o rosto relaxado por 1 segundo para calibrar.
+4. Teste as expressões na aba **Ao vivo**.
+5. Configure a saída para a OBS (veja abaixo).
 
-### Linux (captura de janela)
+As imagens ficam salvas no seu computador, na pasta de dados do Electron. O app não envia fotos, vídeo ou áudio para servidores.
 
-1. Abra o Mini VTuber e deixe a janela visível (não minimize).
+## Usar na OBS
+
+### Windows — Spout2
+
+1. Em **Ajustes → Spout (OBS)**, ligue **Enviar avatar com fundo transparente**.
+2. Na OBS, adicione a fonte **Spout2 Capture** e escolha **Mini VTuber**.
+3. Instale o plugin [obs-spout2-plugin](https://github.com/Off-World-Live/obs-spout2-plugin) se ainda não tiver.
+
+Com o Spout ligado, você pode minimizar a janela do Mini VTuber — o rastreio continua.
+
+### Linux — captura de janela
+
+1. Deixe a janela do Mini VTuber visível (não minimize).
 2. Aperte **H** (ou `Ctrl+Shift+F9`) para esconder o painel e deixar só o avatar no fundo verde.
 3. Na OBS, adicione **Captura de Janela** apontando para o Mini VTuber.
 4. Aplique o filtro **Chroma Key** na cor do fundo (verde por padrão; dá para trocar para magenta ou escuro em Ajustes).
 
 > Dica: no Linux, instale a OBS pelo PPA oficial ou pelo repositório da distro, não pelo Flatpak — plugins externos não entram no sandbox do Flatpak. Use sessão **X11** para os atalhos globais; no Wayland eles podem não funcionar.
 
-## Rodar do código
+## Requisitos
 
-Precisa do **Node.js 22 LTS** ou mais novo.
+- **Windows 10/11 64 bits** ou **Linux 64 bits** (X11 recomendado).
+- Webcam.
+- OBS Studio, se for usar na live.
+- Para rodar do código: **Node.js 22 LTS** ou mais novo.
+
+## Rodar do código
 
 ```bash
 npm install
@@ -107,30 +151,6 @@ O workflow `.github/workflows/build.yml` monta Windows e Linux:
 - **Manual:** aba **Actions → Gerar Windows e Linux → Run workflow**.
 - **Por tag:** crie e envie uma tag `v1.5.0`; os arquivos vão para uma Release automaticamente.
 
-## Publicar no seu GitHub
-
-Esta pasta já está pronta para virar repositório. Dentro dela:
-
-```bash
-git init
-git add .
-git commit -m "Mini VTuber 1.5.0 (Windows e Linux)"
-git branch -M main
-git remote add origin https://github.com/nieloncardoso/mini-vtuber.git
-git push -u origin main
-```
-
-Depois, para publicar a versão com os executáveis:
-
-```bash
-git tag v1.5.0
-git push origin v1.5.0
-```
-
-O GitHub Actions gera os quatro arquivos e cria a Release sozinho. Se preferir builds locais, rode `npm run dist:win` no Windows e `npm run dist:linux` no Linux.
-
-> O repositório precisa existir vazio no GitHub antes do `git push`. Se você renomear o repositório, ajuste o campo `homepage` do `package.json` e o comando `git remote` acima.
-
 ## Estrutura
 
 | Arquivo | Função |
@@ -144,18 +164,33 @@ O GitHub Actions gera os quatro arquivos e cria a Release sozinho. Se preferir b
 | `app/vendor/mediapipe/` | Rastreador facial offline (MediaPipe Face Mesh) |
 | `stickers_twitch/` | PNGs de exemplo para testar o avatar |
 | `build/icon.png` | Ícone do app |
+| `docs/preview.png` | Captura usada neste README |
 | `construir-exe.bat` | Gera os `.exe` no Windows |
 | `construir-linux.sh` | Gera AppImage/.deb no Linux |
 | `.github/workflows/build.yml` | Monta as duas versões no GitHub Actions |
 
+O manual completo, com todos os ajustes e soluções de problemas, está em **[LEIA-ME.md](LEIA-ME.md)**. O caminho para um modelo Live2D está em **[GUIA-LIVE2D.md](GUIA-LIVE2D.md)**.
+
 ## Limitações e notas
 
-- **Seus PNGs não vão para o repositório.** O app importa as imagens e guarda no `localStorage`/IndexedDB do Electron, na pasta de dados do usuário. Cada pessoa importa os seus.
-- **Spout só no Windows.** No Linux a seção Spout nem aparece; use captura de janela.
+- **Seus PNGs não vão para o repositório.** O app importa as imagens e guarda no `localStorage`/IndexedDB do Electron, na pasta de dados do usuário. Cada pessoa importa as suas.
+- **Spout só no Windows.** No Linux a seção Spout não aparece; use captura de janela + chroma key.
 - **Wayland:** atalhos globais e captura de janela podem se comportar diferente. X11 é o caminho mais previsível.
-- **Live2D** ainda não está incluído; veja `GUIA-LIVE2D.md` para o que será necessário.
-- **Licença:** nenhuma definida (`UNLICENSED`). Se for publicar, escolha uma licença (MIT, GPL etc.) antes de abrir o repositório.
+- **Live2D** ainda não está incluído; veja o `GUIA-LIVE2D.md` para o que será necessário.
+- **Foco em PNG 2D.** O app não carrega modelos 3D nem `.moc3` por enquanto.
+
+## Licença
+
+Este projeto está publicado como **UNLICENSED** (sem licença de código aberto). Todos os direitos reservados. O código está disponível para leitura e estudo; para reutilizar, modificar ou redistribuir, entre em contato.
+
+## Contribuições
+
+Encontrou um bug ou tem uma sugestão? Abra uma **[issue](https://github.com/nieloncardoso/mini-vtuber/issues)**. Pull requests são bem-vindos, mas como o projeto não tem licença aberta, converse comigo antes.
 
 ## Créditos
 
-Feito por **Nielon**. Rastreador facial: [MediaPipe](https://github.com/google-ai-edge/mediapipe). Spout: [Spout2](https://github.com/leadedge/Spout2) e [texture-bridge](https://github.com/naporin0624/texture-bridge).
+Feito por **[Nielon](https://github.com/nieloncardoso)**.
+
+- [MediaPipe](https://github.com/google-ai-edge/mediapipe) — rastreio facial.
+- [Spout2](https://github.com/leadedge/Spout2) e [texture-bridge](https://github.com/naporin0624/texture-bridge) — saída no Windows.
+- [Electron](https://www.electronjs.org/) — base do app.
