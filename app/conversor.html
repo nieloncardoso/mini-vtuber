@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conversor de estados do avatar</title>
+<style>
+:root{--ink:#10111c;--panel:#181a2a;--raise:#232640;--line:#34385c;--text:#eef0fc;--mute:#9a9fc6;--lilac:#a99bff;--mint:#52f0c4;--rose:#ff6b8b;--amber:#ffc857;
+--display:"Bahnschrift","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--body:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ink);color:var(--text);font:14px/1.45 var(--body)}
+header{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font:600 20px/1 var(--display);margin:0}
+header small{color:var(--mute)}
+.wrap{display:grid;grid-template-columns:1fr 360px;gap:20px;max-width:1320px;margin:0 auto;padding:16px 20px 40px}
+@media(max-width:940px){.wrap{grid-template-columns:1fr}}
+button,select,input{font:inherit;color:var(--text)}
+button,label.btn{cursor:pointer}
+:focus-visible{outline:2px solid var(--lilac);outline-offset:2px}
+.btn{display:inline-block;background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:9px 14px}
+.btn:hover{border-color:var(--lilac)}
+.btn.primary{background:var(--lilac);border-color:var(--lilac);color:#17143a;font:600 15px var(--display)}
+.btn:disabled{opacity:.4;cursor:default}
+.chip{background:var(--raise);border:1px solid var(--line);border-radius:99px;padding:6px 14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--lilac);border-color:var(--lilac);color:#17143a;font-weight:600}
+.chip.done::after{content:" ✓"}
+.vh{position:fixed;left:-9999px}
+.stage{margin-top:12px;min-height:340px;border-radius:14px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;
+ background:repeating-conic-gradient(#262a45 0 25%,#1d2038 0 50%) 0 0/16px 16px}
+.stage.over{outline:2px dashed var(--lilac)}
+canvas#cv{max-width:100%;max-height:62vh;cursor:crosshair;touch-action:none}
+.empty{position:absolute;color:var(--mute);text-align:center;padding:20px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.hint{color:var(--mute);font-size:12.5px;margin:8px 0}
+h2{font:600 13px var(--display);color:var(--mute);margin:20px 0 6px}
+h3{font:600 15px var(--display);margin:22px 0 8px}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:6px 16px 16px;align-self:start}
+.field{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px}
+.field input[type=range]{flex:1;min-width:0;accent-color:var(--lilac)}
+.field output{width:38px;text-align:right;color:var(--mute);font:13px var(--display)}
+.field select,.field input[type=text]{background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:6px 9px;max-width:170px}
+input[type=color]{width:40px;height:28px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px;cursor:pointer}
+.sw{display:flex;align-items:center;gap:10px;min-height:34px;cursor:pointer}
+.sw input{accent-color:var(--lilac);width:16px;height:16px}
+.res{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{background:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px;cursor:pointer;text-align:left}
+.tile:hover{border-color:var(--lilac)}
+.tile .im{border-radius:8px;display:flex;justify-content:center;background:repeating-conic-gradient(#262a45 0 25%,#1d2038 0 50%) 0 0/12px 12px}
+.tile canvas{max-width:100%;height:auto;max-height:190px}
+.tile span{display:block;font-size:11.5px;color:var(--mute);margin-top:5px;word-break:break-all}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Conversor de estados do avatar</h1><small>Gera olhos fechados, meio abertos e bocas a partir de 1 PNG. Tudo roda no seu navegador.</small></div>
+</header>
+<div class="wrap">
+  <main>
+    <div class="tools">
+      <label class="btn primary" for="file">Abrir PNG</label>
+      <input type="file" id="file" accept="image/*" class="vh">
+      <span class="hint" id="fname" style="margin:0">Use o PNG com olhos abertos e boca fechada, fundo transparente.</span>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="cv" width="10" height="10" hidden></canvas>
+      <div class="empty" id="empty">Solte um PNG aqui ou clique em "Abrir PNG".</div>
+    </div>
+    <div class="tools">
+      <button class="chip" data-r="e1" aria-pressed="true">Olho 1</button>
+      <button class="chip" data-r="e2" aria-pressed="false">Olho 2</button>
+      <button class="chip" data-r="m" aria-pressed="false">Boca</button>
+      <button class="btn" id="mirror" title="Cria o outro olho espelhando pelo centro da boca">Espelhar olho pela boca</button>
+      <button class="btn" id="pick" title="Clique na imagem para escolher a cor da pele">Pegar cor da pele</button>
+    </div>
+    <p class="hint" id="tip">Escolha o que marcar e arraste um retângulo sobre a imagem. Envolva o olho inteiro, com cílios e um pouco de folga. Na boca, envolva só a linha da boca.</p>
+    <h3>Resultado</h3>
+    <div class="res" id="res"></div>
+    <p class="hint" id="reshint">Marque pelo menos um olho e a boca para ver as imagens geradas.</p>
+    <div class="tools"><button class="btn primary" id="send" hidden disabled>Enviar para o Mini VTuber</button><button class="btn primary" id="zip" disabled>Baixar todos (.zip)</button><span class="hint" id="zipmsg" style="margin:0"></span></div>
+  </main>
+  <aside>
+    <h2>Arquivos</h2>
+    <label class="field"><span>Prefixo / expressão</span><input type="text" id="prefix" value="avatar"></label>
+    <p class="hint">Para outra expressão, use o prefixo (feliz, bravo, triste, surpreso, medo...) e converta uma imagem base com essa expressão. O Mini VTuber reconhece pelo nome.</p>
+    <h2>Olhos</h2>
+    <label class="field"><span>Como fechar</span><select id="emode"><option value="linha">Desenhar linha</option><option value="achatar">Achatar (experimental)</option></select></label>
+    <label class="field"><span>Altura fechado</span><input type="range" id="eclose" min="4" max="40" value="14"><output></output></label>
+    <label class="field"><span>Posição da pálpebra</span><input type="range" id="epos" min="40" max="90" value="62"><output></output></label>
+    <label class="field"><span>Espessura da linha</span><input type="range" id="ethick" min="2" max="14" value="6"><output></output></label>
+    <label class="field"><span>Cor da linha</span><input type="color" id="lineColor" value="#2b2140"></label>
+    <label class="sw"><input type="checkbox" id="emid" checked> Incluir olhos meio abertos</label>
+    <h2>Boca</h2>
+    <label class="field"><span>Largura</span><input type="range" id="mwid" min="40" max="100" value="80"><output></output></label>
+    <label class="field"><span>Abertura "meia"</span><input type="range" id="mhalf" min="8" max="30" value="16"><output></output></label>
+    <label class="field"><span>Abertura total</span><input type="range" id="mfull" min="20" max="60" value="36"><output></output></label>
+    <label class="field"><span>Interior</span><input type="color" id="inColor" value="#5a1f2b"></label>
+    <label class="field"><span>Contorno</span><input type="color" id="mLine" value="#2b2140"></label>
+    <label class="sw"><input type="checkbox" id="tongue" checked> Língua</label>
+    <label class="field"><span>Cor da língua</span><input type="color" id="tColor" value="#e8707e"></label>
+    <label class="sw"><input type="checkbox" id="teeth"> Dentes</label>
+    <h2>Pele</h2>
+    <label class="field"><span>Cor da pele</span><span><input type="color" id="skinColor" value="#ffd9c2"> <button class="btn" id="skinAuto" style="padding:4px 10px">Automática</button></span></label>
+    <p class="hint">A cor da pele é copiada em volta de cada região. Se ficar uma mancha, escolha a cor manualmente.</p>
+  </aside>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('cv'), cx = cv.getContext('2d');
+const COLORS = {e1: '#52f0c4', e2: '#a99bff', m: '#ff6b8b'}, LABEL = {e1: 'Olho 1', e2: 'Olho 2', m: 'Boca'};
+const TIPS = {
+  e1: 'Arraste um retângulo sobre o primeiro olho (o da esquerda da imagem), com cílios e um pouco de folga.',
+  e2: 'Arraste um retângulo sobre o segundo olho. Se o personagem é simétrico, marque a boca e use "Espelhar olho pela boca".',
+  m: 'Arraste um retângulo só em volta da linha da boca fechada, com pouca folga.'
+};
+let base = null, R = {e1: null, e2: null, m: null}, cur = 'e1', skinManual = false, picking = false;
+const ringCache = new Map();
+const touched = {};
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const hex = a => '#' + a.map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
+const unhex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const med = a => { a.sort((p, q) => p - q); return a[a.length >> 1]; };
+
+/* ---------- carregar imagem ---------- */
+async function load(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  let bmp;
+  try { bmp = await createImageBitmap(file); }
+  catch (e) { $('fname').textContent = 'Não consegui abrir essa imagem. Use um PNG válido.'; return; }
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  base = document.createElement('canvas');
+  base.width = Math.round(bmp.width * k); base.height = Math.round(bmp.height * k);
+  base.getContext('2d', {willReadFrequently: true}).drawImage(bmp, 0, 0, base.width, base.height);
+  bmp.close();
+  R = {e1: null, e2: null, m: null}; cur = 'e1'; touched.lineColor = touched.mLine = false; skinManual = false; picking = false; ringCache.clear();
+  cv.width = base.width; cv.height = base.height; cv.hidden = false; $('empty').hidden = true;
+  $('fname').textContent = file.name + ' (' + base.width + ' × ' + base.height + (k < 1 ? ', reduzida para caber em 1600 px' : '') + ')';
+  updateChips(); redraw(); gen();
+}
+$('file').onchange = e => { load(e.target.files[0]); e.target.value = ''; };
+const stage = $('stage');
+['dragenter', 'dragover'].forEach(ev => stage.addEventListener(ev, e => { e.preventDefault(); stage.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => stage.addEventListener(ev, e => { e.preventDefault(); stage.classList.remove('over'); }));
+stage.addEventListener('drop', e => load(e.dataTransfer.files[0]));
+
+/* ---------- marcar regiões ---------- */
+function updateChips() {
+  document.querySelectorAll('.chip[data-r]').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.r === cur && !picking);
+    b.classList.toggle('done', !!R[b.dataset.r]);
+  });
+  $('pick').setAttribute('aria-pressed', picking);
+  $('tip').textContent = picking ? 'Clique na imagem, na pele, para escolher a cor.' : TIPS[cur];
+}
+document.querySelectorAll('.chip[data-r]').forEach(b => b.onclick = () => { cur = b.dataset.r; picking = false; updateChips(); });
+$('pick').onclick = () => { picking = !picking; updateChips(); };
+
+function redraw() {
+  if (!base) return;
+  cx.clearRect(0, 0, cv.width, cv.height);
+  cx.drawImage(base, 0, 0);
+  const lw = Math.max(2, base.width / 350);
+  cx.font = (lw * 6) + 'px sans-serif'; cx.lineWidth = lw;
+  for (const k of ['e1', 'e2', 'm']) {
+    const r = R[k]; if (!r) continue;
+    cx.strokeStyle = COLORS[k]; cx.strokeRect(r.x, r.y, r.w, r.h);
+    cx.fillStyle = COLORS[k]; cx.fillText(LABEL[k], r.x, Math.max(lw * 6, r.y - lw * 2));
+  }
+}
+let drag = null;
+const pt = e => { const b = cv.getBoundingClientRect(); return {x: (e.clientX - b.left) * cv.width / b.width, y: (e.clientY - b.top) * cv.height / b.height}; };
+cv.addEventListener('pointerdown', e => {
+  if (!base) return;
+  const p = pt(e);
+  if (picking) {
+    const d = base.getContext('2d').getImageData(clamp(Math.round(p.x), 0, base.width - 1), clamp(Math.round(p.y), 0, base.height - 1), 1, 1).data;
+    if (d[3] > 20) { $('skinColor').value = hex([d[0], d[1], d[2]]); skinManual = true; picking = false; updateChips(); gen(); }
+    return;
+  }
+  cv.setPointerCapture(e.pointerId); drag = p;
+});
+cv.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const p = pt(e), r = {x: Math.min(drag.x, p.x), y: Math.min(drag.y, p.y), w: Math.abs(p.x - drag.x), h: Math.abs(p.y - drag.y)};
+  R[cur] = r; redraw();
+});
+cv.addEventListener('pointercancel', () => { drag = null; });
+cv.addEventListener('pointerup', e => {
+  if (!drag) return; drag = null;
+  const r = R[cur];
+  if (r && (r.w < 8 || r.h < 8)) R[cur] = null;
+  else if (r) { for (const k in r) r[k] = Math.round(r[k]); r.x = clamp(r.x, 0, base.width - 1); r.y = clamp(r.y, 0, base.height - 1); r.w = Math.min(r.w, base.width - r.x); r.h = Math.min(r.h, base.height - r.y); }
+  const next = {e1: 'e2', e2: 'm', m: 'm'}[cur];
+  if (R[cur] && !R[next]) cur = next;
+  autoColors(); updateChips(); redraw(); gen();
+});
+$('mirror').onclick = () => {
+  if (!R.m) { $('tip').textContent = 'Marque a boca primeiro: o centro dela define o eixo do espelho.'; return; }
+  const src = R.e1 || R.e2; if (!src) return;
+  const axis = R.m.x + R.m.w / 2, nx = Math.round(2 * axis - (src.x + src.w));
+  R[R.e1 ? 'e2' : 'e1'] = {x: clamp(nx, 0, base.width - 1), y: src.y, w: Math.min(src.w, base.width - Math.max(0, nx)), h: src.h};
+  updateChips(); redraw(); gen();
+};
+
+/* ---------- cores ---------- */
+function ring(r) {
+  const g = base.getContext('2d'), pad = Math.round(Math.max(r.w, r.h) * 0.4);
+  const x0 = Math.max(0, r.x - pad), y0 = Math.max(0, r.y - pad), x1 = Math.min(base.width, r.x + r.w + pad), y1 = Math.min(base.height, r.y + r.h + pad);
+  const d = g.getImageData(x0, y0, x1 - x0, y1 - y0).data, A = [], B = [], C = [];
+  for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
+    if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) continue;
+    const i = ((y - y0) * (x1 - x0) + (x - x0)) * 4;
+    if (d[i + 3] > 200) { A.push(d[i]); B.push(d[i + 1]); C.push(d[i + 2]); }
+  }
+  return A.length ? [med(A), med(B), med(C)] : null;
+}
+const skinFor = r => {
+  if (skinManual) return unhex($('skinColor').value);
+  const k = r.x + ',' + r.y + ',' + r.w + ',' + r.h;
+  if (!ringCache.has(k)) ringCache.set(k, ring(r) || [255, 217, 194]);
+  return ringCache.get(k);
+};
+function darkest(r) {
+  const d = base.getContext('2d').getImageData(r.x, r.y, r.w, r.h).data;
+  let best = null, bl = 1e9;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 200) continue;
+    const l = .299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2];
+    if (l < bl) { bl = l; best = [d[i], d[i + 1], d[i + 2]]; }
+  }
+  return best;
+}
+function autoColors() {
+  if (!touched.lineColor && (R.e1 || R.e2)) { const c = darkest(R.e1 || R.e2); if (c) $('lineColor').value = hex(c); }
+  if (!touched.mLine && R.m) { const c = darkest(R.m); if (c) $('mLine').value = hex(c); }
+  if (!skinManual) { const r = R.e1 || R.e2 || R.m; const c = r && ring(r); if (c) $('skinColor').value = hex(c); }
+}
+['lineColor', 'mLine'].forEach(id => $(id).addEventListener('input', () => touched[id] = true));
+$('skinColor').addEventListener('input', () => skinManual = true);
+$('skinAuto').onclick = () => { skinManual = false; autoColors(); gen(); };
+
+/* ---------- geração ---------- */
+const rgb = a => 'rgb(' + a.join(',') + ')';
+// desenha num rascunho, aplica máscara suave (cobre toda a região marcada) e cola
+function soft(ctx, r, f, draw) {
+  const w = Math.ceil(r.w + 2 * f), h = Math.ceil(r.h + 2 * f);
+  const t = document.createElement('canvas'); t.width = w; t.height = h;
+  const g = t.getContext('2d');
+  draw(g, f, f);
+  g.globalCompositeOperation = 'destination-in'; g.filter = 'blur(' + (f / 3) + 'px)'; g.fillStyle = '#fff';
+  g.beginPath(); g.roundRect(f * 0.5, f * 0.5, r.w + f, r.h + f, Math.min(r.w, r.h) * 0.25);
+  g.fill(); g.filter = 'none';
+  ctx.drawImage(t, r.x - f, r.y - f);
+}
+function eyeClosed(ctx, r, lvl) {
+  const f = Math.max(2, Math.round(Math.min(r.w, r.h) * 0.12)), sk = skinFor(r);
+  const mode = lvl === 'meio' ? 'achatar' : $('emode').value, pos = +$('epos').value / 100;
+  const lw = Math.max(2, r.w * +$('ethick').value / 100);
+  soft(ctx, r, f, (g, ox, oy) => {
+    g.fillStyle = rgb(sk); g.fillRect(0, 0, r.w + 2 * f, r.h + 2 * f);
+    g.strokeStyle = $('lineColor').value; g.lineCap = 'round';
+    if (mode === 'achatar') {
+      const bottom = oy + r.h * Math.min(0.92, pos + 0.12);
+      const nh = Math.max(2, r.h * (lvl === 'meio' ? 0.55 : +$('eclose').value / 100)), top = Math.max(oy, bottom - nh);
+      g.drawImage(base, r.x, r.y, r.w, r.h, ox, top, r.w, nh);
+      g.lineWidth = lw * 0.8; g.beginPath(); g.moveTo(ox + r.w * 0.06, top + nh * 0.15); g.quadraticCurveTo(ox + r.w / 2, top - nh * 0.2, ox + r.w * 0.94, top + nh * 0.15); g.stroke();
+    } else {
+      const y0 = oy + r.h * pos;
+      g.lineWidth = lw; g.beginPath(); g.moveTo(ox + r.w * 0.06, y0); g.quadraticCurveTo(ox + r.w / 2, y0 + r.h * 0.28, ox + r.w * 0.94, y0); g.stroke();
+    }
+  });
+}
+function mouthOpen(ctx, r, lvl) {
+  const f = Math.max(2, Math.round(Math.min(r.w, r.h) * 0.15)), sk = skinFor(r);
+  soft(ctx, r, f, (g, ox, oy) => { g.fillStyle = rgb(sk); g.fillRect(0, 0, r.w + 2 * f, r.h + 2 * f); });
+  const w = r.w * +$('mwid').value / 100, h = r.w * (lvl === 'aberta' ? +$('mfull').value : +$('mhalf').value) / 100;
+  const x = r.x + r.w / 2, y = r.y + r.h / 2;
+  const path = () => { ctx.beginPath(); ctx.moveTo(x - w / 2, y); ctx.quadraticCurveTo(x, y - h * 0.1, x + w / 2, y); ctx.bezierCurveTo(x + w / 2, y + h * 1.15, x - w / 2, y + h * 1.15, x - w / 2, y); ctx.closePath(); };
+  ctx.save(); path(); ctx.fillStyle = $('inColor').value; ctx.fill(); ctx.clip();
+  if ($('tongue').checked) { ctx.fillStyle = $('tColor').value; ctx.beginPath(); ctx.ellipse(x, y + h * 0.88, w * 0.28, h * 0.36, 0, 0, 7); ctx.fill(); }
+  if ($('teeth').checked) { ctx.fillStyle = '#fff'; ctx.fillRect(x - w / 2, y, w, h * 0.2); }
+  ctx.restore();
+  path(); ctx.strokeStyle = $('mLine').value; ctx.lineWidth = Math.max(2, r.w * 0.03); ctx.lineJoin = 'round'; ctx.stroke();
+}
+function render(e, m) {
+  const c = document.createElement('canvas'); c.width = base.width; c.height = base.height;
+  const g = c.getContext('2d'); g.drawImage(base, 0, 0);
+  g.globalCompositeOperation = 'source-atop';   // nunca pinta fora do desenho
+  if (e !== 'aberto') for (const k of ['e1', 'e2']) if (R[k]) eyeClosed(g, R[k], e);
+  if (m !== 'fechada' && R.m) mouthOpen(g, R.m, m);
+  g.globalCompositeOperation = 'source-over';
+  return c;
+}
+const EN = {aberto: 'olhos-abertos', meio: 'olhos-meio', fechado: 'olhos-fechados'}, MN = {fechada: 'boca-fechada', meia: 'boca-meia', aberta: 'boca-aberta'};
+const combos = () => ['aberto', ...($('emid').checked ? ['meio'] : []), 'fechado'].flatMap(e => ['fechada', 'meia', 'aberta'].map(m => [e, m]));
+const slug = () => ($('prefix').value.trim() || 'avatar').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'avatar';
+const fileName = (e, m) => slug() + '_' + EN[e] + '_' + MN[m] + '.png';
+
+let gt = 0;
+function gen() { clearTimeout(gt); gt = setTimeout(doGen, 140); }
+function doGen() {
+  const box = $('res'); box.textContent = '';
+  const ok = base && (R.e1 || R.e2) && R.m;
+  $('reshint').hidden = !!ok; $('zip').disabled = !ok; $('send').disabled = !ok;
+  if (!ok) return;
+  for (const [e, m] of combos()) {
+    const c = render(e, m), k = 220 / Math.max(c.width, c.height);
+    const t = document.createElement('canvas'); t.width = Math.round(c.width * k); t.height = Math.round(c.height * k);
+    t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
+    const tile = document.createElement('button'); tile.className = 'tile'; tile.title = 'Baixar ' + fileName(e, m);
+    const im = document.createElement('div'); im.className = 'im'; im.appendChild(t);
+    const nm = document.createElement('span'); nm.textContent = fileName(e, m);
+    tile.append(im, nm);
+    tile.onclick = async () => save(fileName(e, m), await blob(render(e, m)));
+    box.appendChild(tile);
+  }
+}
+document.querySelectorAll('aside input, aside select').forEach(el => el.addEventListener('input', () => {
+  if (el.type === 'range') { const o = el.parentElement.querySelector('output'); if (o) o.textContent = el.value + '%'; }
+  gen();
+}));
+document.querySelectorAll('aside input[type=range]').forEach(el => el.parentElement.querySelector('output').textContent = el.value + '%');
+
+/* ---------- exportar ---------- */
+const blob = c => new Promise(res => c.toBlob(res, 'image/png'));
+function save(name, b) { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function makeZip(files) {   // sem compressão: PNG já é comprimido
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0, cs = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), c = crc32(f.data), n = f.data.length;
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(12, 0x21, true);
+    h.setUint32(14, c, true); h.setUint32(18, n, true); h.setUint32(22, n, true); h.setUint16(26, nm.length, true);
+    parts.push(h.buffer, nm, f.data);
+    const d = new DataView(new ArrayBuffer(46));
+    d.setUint32(0, 0x02014b50, true); d.setUint16(4, 20, true); d.setUint16(6, 20, true); d.setUint16(8, 0x0800, true); d.setUint16(14, 0x21, true);
+    d.setUint32(16, c, true); d.setUint32(20, n, true); d.setUint32(24, n, true); d.setUint16(28, nm.length, true); d.setUint32(42, off, true);
+    cen.push(d.buffer, nm); off += 30 + nm.length + n; cs += 46 + nm.length;
+  }
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, e.buffer], {type: 'application/zip'});
+}
+async function buildFiles() {
+  const files = [], list = combos();
+  for (let i = 0; i < list.length; i++) {
+    $('zipmsg').textContent = 'Gerando ' + (i + 1) + ' de ' + list.length + '…';
+    const b = await blob(render(...list[i]));
+    files.push({name: fileName(...list[i]), data: new Uint8Array(await b.arrayBuffer())});
+  }
+  return files;
+}
+$('zip').onclick = async () => {
+  $('zip').disabled = true; $('send').disabled = true;
+  try {
+    const files = await buildFiles();
+    save(slug() + '-estados.zip', makeZip(files));
+    $('zipmsg').textContent = 'Pronto. Extraia o zip e carregue todos os PNGs no Mini VTuber.';
+  } catch (e) { $('zipmsg').textContent = 'Erro ao gerar: ' + ((e && e.message) || e); }
+  finally { const ok = base && (R.e1 || R.e2) && R.m; $('zip').disabled = !ok; $('send').disabled = !ok; }
+};
+if (window.desktop && window.desktop.sendImages) {
+  $('send').hidden = false;
+  $('send').onclick = async () => {
+    $('zip').disabled = true; $('send').disabled = true;
+    try {
+      const files = await buildFiles();
+      window.desktop.sendImages(files);
+      $('zipmsg').textContent = files.length + ' imagens enviadas para a aba Imagens do Mini VTuber.';
+    } catch (e) { $('zipmsg').textContent = 'Erro ao enviar: ' + ((e && e.message) || e); }
+    finally { const ok = base && (R.e1 || R.e2) && R.m; $('zip').disabled = !ok; $('send').disabled = !ok; }
+  };
+}
+updateChips();
+</script>
+</body>
+</html>

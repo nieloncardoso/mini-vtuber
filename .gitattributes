@@ -1,0 +1,18 @@
+# Normaliza o texto e mantém os scripts com LF, mesmo no Windows.
+* text=auto
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.wasm binary
+*.data binary
+*.binarypb binary
+*.exe binary
+*.deb binary
+*.AppImage binary

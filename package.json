@@ -1,0 +1,109 @@
+{
+  "name": "mini-vtuber",
+  "productName": "Mini VTuber",
+  "version": "1.5.0",
+  "description": "Mini VTuber: rastreio facial leve com avatar em PNG, movimento 2.5D, conversor de estados e saída Spout para a OBS (Windows) ou captura de janela com chroma key (Linux).",
+  "homepage": "https://github.com/nieloncardoso/mini-vtuber",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nieloncardoso/mini-vtuber.git"
+  },
+  "main": "main.js",
+  "author": "Nielon",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:linux": "electron-builder --linux --publish never",
+    "dist:pasta": "electron-builder --win --dir",
+    "dist:instalador": "electron-builder --win nsis",
+    "dist:portatil": "electron-builder --win portable",
+    "dist:linux:pasta": "electron-builder --linux --dir"
+  },
+  "devDependencies": {
+    "electron": "^44.9.0",
+    "electron-builder": "^26.5.0"
+  },
+  "build": {
+    "appId": "br.zepernet.minivtuber",
+    "productName": "Mini VTuber",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "spout.js",
+      "spout-preload.js",
+      "app/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "**/*.node",
+      "node_modules/@napolab/texture-bridge*/**"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "artifactName": "MiniVTuber-instalador-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "MiniVTuber-portatil-${version}.${ext}"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "AudioVideo",
+      "maintainer": "Nielon",
+      "synopsis": "Avatar VTuber com rastreio facial e movimento 2.5D",
+      "description": "Avatar VTuber em PNG com rastreio facial, movimento 2.5D, expressões e conversor de estados. No Linux a saída para a OBS é feita por captura de janela + chroma key.",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "appImage": {
+      "artifactName": "MiniVTuber-${version}-linux.${ext}"
+    },
+    "deb": {
+      "artifactName": "MiniVTuber-${version}-linux.${ext}"
+    }
+  },
+  "optionalDependencies": {
+    "@napolab/texture-bridge-core": "0.15.0"
+  },
+  "allowScripts": {
+    "electron-winstaller@5.4.0": true
+  }
+}

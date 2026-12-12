@@ -1,0 +1,23 @@
+# Dependências
+node_modules/
+
+# Builds
+dist/
+out/
+
+# Backups e arquivos grandes
+_backup/
+*.rar
+*.zip
+*.7z
+
+# Logs e lixo do sistema
+*.log
+npm-debug.log*
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Editores
+.vscode/
+.idea/

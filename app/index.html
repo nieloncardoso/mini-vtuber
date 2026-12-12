@@ -1,0 +1,1493 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mini VTuber</title>
+<script>
+window.__errs = [];
+function __push(m) { window.__errs.push(m); if (window.__showErr) window.__showErr(); }
+addEventListener('error', function (e) {
+  var t = e.target;
+  __push(t && t.src ? 'Não carregou o arquivo: ' + t.src : (e.message || 'erro') + ' [' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno + ']');
+}, true);
+addEventListener('unhandledrejection', function (e) { __push('Promessa rejeitada: ' + ((e.reason && e.reason.message) || e.reason)); });
+</script>
+<script>
+// No app instalado o rastreador vem da pasta vendor (funciona sem internet); no navegador usa a CDN
+window.__MP = window.desktop ? 'vendor/mediapipe/' : 'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/';
+window.__mpReady = new Promise(function (res) { var s = document.createElement('script'); s.src = window.__MP + 'face_mesh.js'; if (!window.desktop) s.crossOrigin = 'anonymous'; s.onload = s.onerror = res; document.head.appendChild(s); });
+</script>
+<style>
+:root{--ink:#10111c;--panel:#181a2a;--raise:#232640;--line:#34385c;--text:#eef0fc;--mute:#9a9fc6;--lilac:#a99bff;--mint:#52f0c4;--amber:#ffc857;--rose:#ff6b8b;
+--display:"Bahnschrift","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--body:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{display:flex;background:var(--ink);color:var(--text);font:14px/1.45 var(--body)}
+aside{width:372px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+body.hide aside,body.hide #hud{display:none}
+main{flex:1;min-width:0;position:relative}
+canvas{width:100%;height:100%;display:block}
+header{display:flex;align-items:center;gap:10px;padding:16px 16px 12px}
+.logo{width:36px;height:36px;flex:none}
+h1{font:600 20px/1 var(--display);margin:0}
+header small{display:block;color:var(--mute);font-size:12px;margin-top:4px}
+header .btn{margin-left:auto}
+.tabs{display:flex;gap:4px;margin:0 16px;padding:4px;background:var(--ink);border-radius:12px}
+.tabs button{flex:1;border:0;background:none;padding:8px;border-radius:9px;color:var(--mute);font:600 14px var(--display);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--raise);color:var(--text)}
+.panes{flex:1;overflow:auto;padding:0 16px 24px}
+.panes>section{padding-top:14px}
+button,select{font:inherit;color:var(--text);cursor:pointer}
+:focus-visible{outline:2px solid var(--lilac);outline-offset:2px}
+.btn{background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:9px 12px;transition:border-color .15s,background .15s,transform .05s}
+.btn:hover{border-color:var(--lilac)}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.primary{background:var(--lilac);border-color:var(--lilac);color:#17143a;font:600 16px var(--display);width:100%;padding:13px}
+.btn.primary.on{background:transparent;color:var(--mint);border-color:var(--mint)}
+select{background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:7px 9px;max-width:190px}
+h2{font:600 12px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:22px 0 6px}
+#p-set h2{position:sticky;top:0;z-index:3;background:var(--panel);padding:12px 0 6px;margin:16px 0 4px;border-top:1px solid var(--line);box-shadow:0 10px 14px -12px rgba(0,0,0,.9)}
+#p-set h2:first-of-type{border-top:0}
+.hint{color:var(--mute);font-size:12.5px;margin:6px 0}
+.card{background:var(--ink);border-radius:14px;padding:12px 14px;margin:12px 0}
+.pill{display:flex;align-items:center;gap:8px;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute);flex:none}
+[data-k=work] .dot,[data-k=warn] .dot{background:var(--amber)}
+[data-k=ok] .dot{background:var(--mint)}
+[data-k=bad] .dot{background:var(--rose)}
+@media(prefers-reduced-motion:no-preference){
+  [data-k=work] .dot{animation:p .8s infinite alternate}
+  #scard[data-k=ok] .dot{animation:ring 2.4s ease-out infinite}
+}
+@keyframes p{to{opacity:.25}}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(82,240,196,.45)}70%{box-shadow:0 0 0 7px rgba(82,240,196,0)}100%{box-shadow:0 0 0 0 rgba(82,240,196,0)}}
+.sub{color:var(--mute);font-size:12.5px;margin-top:3px;min-height:18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--raise);border:1px solid var(--line);border-radius:99px;padding:5px 12px;font-size:13px;transition:background .15s,border-color .15s,transform .05s}
+.chip:active{transform:scale(.97)}
+.chip[aria-pressed=true]{background:var(--lilac);border-color:var(--lilac);color:#17143a;font-weight:600}
+.chip.det{box-shadow:0 0 0 2px var(--mint)}
+.field,.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px}
+.sw{position:relative;cursor:pointer}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw i{width:38px;height:22px;border-radius:99px;background:var(--line);position:relative;flex:none;transition:background .15s}
+.sw i:after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw input:checked+i{background:var(--mint)}
+.sw input:checked+i:after{transform:translateX(16px)}
+.sw input:focus-visible+i{outline:2px solid var(--lilac);outline-offset:2px}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:22px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:99px;background:linear-gradient(90deg,var(--lilac) var(--p,50%),var(--line) var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;margin-top:-5px;border-radius:50%;background:var(--text);border:2px solid var(--lilac);box-shadow:0 1px 4px rgba(0,0,0,.45)}
+input[type=range]:focus-visible{outline:none}
+input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid var(--lilac);outline-offset:2px}
+output{width:38px;text-align:right;color:var(--mute);font:13px var(--display);flex:none}
+.swatches{display:flex;gap:8px}
+.swatch{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);padding:0}
+.swatch[aria-pressed=true]{border-color:var(--text);box-shadow:inset 0 0 0 2px var(--ink)}
+.row2{display:flex;gap:8px}.row2>*{flex:1}
+.vh{position:fixed;left:-9999px}
+summary{cursor:pointer}
+.mt{display:grid;grid-template-columns:82px 1fr 40px;gap:8px;align-items:center;margin:6px 0;font-size:12.5px}
+.mt .b{height:8px;background:var(--ink);border-radius:9px;position:relative;overflow:hidden}
+.mt .b i{display:block;height:100%;background:var(--lilac);width:0}
+.mt .b u{position:absolute;top:0;bottom:0;width:2px;background:var(--mint)}
+.mt output{width:auto;font-size:12px}
+#cam{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+#cam.show{position:static;width:100%;height:auto;opacity:1;pointer-events:auto;border-radius:12px;margin-top:12px;transform:scaleX(-1)}
+.err{margin:0 16px 10px;padding:10px 12px;border:1px solid var(--rose);background:#2a1620;border-radius:12px;font-size:12.5px}
+.err pre{white-space:pre-wrap;word-break:break-word;margin:6px 0;font:12px/1.4 Consolas,monospace;max-height:120px;overflow:auto}
+.drop{display:block;border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;color:var(--mute);cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--lilac);color:var(--text)}
+.drop b{display:block;color:var(--text);font:600 15px var(--display);margin-bottom:2px}
+.cov{border:1px dashed var(--line);color:var(--mute);border-radius:99px;padding:3px 10px;font-size:12px}
+.cov.has{border:1px solid var(--mint);color:var(--mint)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.tile{position:relative;background:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px}
+.tile:hover{border-color:var(--lilac)}
+.open{display:block;width:100%;background:none;border:0;padding:0;text-align:left}
+.im,.pic{background:repeating-conic-gradient(#262a45 0 25%,#1d2038 0 50%) 0 0/14px 14px}
+.im{display:flex;aspect-ratio:1;border-radius:8px}
+.im img{width:100%;height:100%;object-fit:contain}
+.tile em{display:block;font-style:normal;font-size:12px;margin-top:5px}
+.tile small{display:block;font-size:11px;color:var(--mute);line-height:1.3}
+.tile .x{position:absolute;top:9px;right:9px;width:22px;height:22px;border-radius:50%;background:rgba(16,17,28,.85);border:0;padding:0;line-height:1;opacity:0}
+.tile:hover .x,.tile .x:focus-visible{opacity:1}
+#hud{position:absolute;top:12px;left:12px;display:flex;align-items:center;gap:8px;background:rgba(16,17,28,.8);border-radius:99px;padding:6px 14px;font-size:13px}
+#wizard{position:fixed;inset:0;background:rgba(8,9,16,.88);display:flex;align-items:center;justify-content:center;z-index:10;padding:12px}
+.wcard{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;width:min(96vw,860px);max-height:96vh;overflow:auto;display:grid;grid-template-columns:1.1fr 1fr;gap:18px}
+@media(max-width:720px){.wcard{grid-template-columns:1fr}}
+.pic{border-radius:14px;min-height:260px;max-height:70vh;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.pic img{max-width:100%;max-height:70vh}
+.wside{display:flex;flex-direction:column;min-width:0}
+.wtop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wtop b{font:600 17px var(--display)}
+.bar{height:4px;background:var(--ink);border-radius:9px;margin:10px 0 6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--lilac)}
+#wname{color:var(--mute);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grp{margin-top:14px}
+.grp h3{font:600 13px var(--display);color:var(--mute);margin:0 0 6px}
+.nav{display:flex;gap:8px;margin-top:auto;padding-top:18px}
+.nav .btn{flex:1;width:auto;font-size:14px;padding:10px}
+@media(max-width:760px){aside{width:300px}}
+#trainOv{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;background:rgba(16,17,28,.5);text-align:center}
+#trainOv small{font-size:15px;color:var(--text)}
+#trainOv b{font:700 44px var(--display);letter-spacing:1px}
+#trainOv span{font:700 76px var(--display);color:var(--mint)}
+#trainOv button{pointer-events:auto;margin-top:6px}
+.tr{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;margin:6px 0}
+.badge{border:1px solid var(--line);border-radius:99px;padding:2px 9px;color:var(--mute);font-size:11.5px}
+.badge.on{border-color:var(--mint);color:var(--mint)}
+.badge.mint{border-color:var(--mint);color:var(--mint)}
+.badge.amber{border-color:var(--amber);color:var(--amber)}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tr .btn{padding:5px 10px}
+.bar2{height:6px;background:var(--ink);border-radius:9px;overflow:hidden;margin:8px 0}
+.bar2 i{display:block;height:100%;width:0;background:var(--mint)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:#474d7c;background-clip:padding-box}
+::selection{background:rgba(169,155,255,.35)}
+</style>
+</head>
+<body>
+<aside>
+  <header>
+    <svg class="logo" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#a99bff"/><circle cx="12" cy="14" r="2.6" fill="#17143a"/><circle cx="22" cy="14" r="2.6" fill="#17143a"/><path d="M11 21c2 3 10 3 12 0" stroke="#17143a" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+    <div><h1>Mini VTuber</h1><small>Rastreio facial leve</small></div>
+    <button class="btn" id="hidePanel" title="Esconde o painel (tecla H)">Ocultar</button>
+  </header>
+  <div class="err" id="errbox" hidden><b>Erro no app</b><pre id="errtxt"></pre><div class="row2"><button class="btn" id="errcopy">Copiar</button><button class="btn" id="errclose">Fechar</button></div></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-live" aria-selected="true" aria-controls="p-live">Ao vivo</button>
+    <button role="tab" id="t-imgs" aria-selected="false" aria-controls="p-imgs">Imagens</button>
+    <button role="tab" id="t-set" aria-selected="false" aria-controls="p-set">Ajustes</button>
+  </div>
+  <div class="panes">
+    <section id="p-live" role="tabpanel">
+      <button class="btn primary" id="start">Ligar câmera</button>
+      <div class="card" id="scard">
+        <div class="pill"><span class="dot"></span><span id="status">Aguardando.</span></div>
+        <div class="sub" id="stats"></div>
+        <div class="badges" id="badges" hidden>
+          <span class="badge amber" id="hiddenBadge" hidden>Avatar escondido</span>
+          <span class="badge mint" id="spoutBadge" hidden>Spout</span>
+        </div>
+      </div>
+      <button class="btn" id="calib" style="width:100%">Calibrar rosto</button>
+      <p class="hint">Rosto relaxado, olhando para frente, olhos abertos, por 1 segundo.</p>
+      <h2>Expressão</h2>
+      <div class="chips" id="exprChips"></div>
+      <p class="hint" id="exprHint"></p>
+      <details id="trainBox"><summary>Ensinar minhas expressões</summary>
+        <p class="hint">Ligue a câmera e deixe o rosto calibrado. Clique em <b>Gravar</b>, espere a contagem e faça a expressão, mantendo por 3 segundos. O app passa a reconhecer do <i>seu</i> jeito.</p>
+        <div id="trainRows"></div>
+        <div class="row2"><button class="btn" id="trainAll">Treinar todas em sequência</button><button class="btn" id="trainClear">Limpar treinos</button></div>
+        <div class="bar2"><i id="trainBar"></i></div>
+        <p class="hint" id="trainMsg"></p>
+      </details>
+      <details id="dbg"><summary>Diagnóstico (barras ao vivo)</summary>
+        <div id="dbgRows"></div>
+        <p class="hint">A linha verde marca o ponto em que a expressão dispara (olhos: o ponto em que contam como fechados). Use para ajustar as sensibilidades.</p>
+      </details>
+      <video id="cam" playsinline muted></video>
+    </section>
+    <section id="p-imgs" role="tabpanel" hidden>
+      <label class="drop" id="drop" for="files"><b>Solte seus PNGs aqui</b>ou clique para escolher (todos de uma vez)</label>
+      <input type="file" id="files" accept="image/*" multiple class="vh">
+      <div class="row2" style="margin-top:12px"><button class="btn" id="wiz">Classificar todas</button><button class="btn" id="clear">Remover todas</button></div>
+      <button class="btn" id="openConv" style="width:100%;margin-top:8px">Gerar olhos e bocas a partir de 1 PNG</button>
+      <div class="row2" style="margin-top:8px"><button class="btn" id="bkExp">Exportar backup</button><button class="btn" id="bkImp">Importar backup</button></div>
+      <input type="file" id="bkFile" accept=".zip" class="vh">
+      <p class="hint" id="bkMsg"></p>
+      <h2>Expressões com imagem</h2>
+      <div class="chips" id="cov"></div>
+      <div class="grid" id="imgList"></div>
+      <p class="hint" id="imgNote" hidden>O armazenamento do navegador não está disponível: as imagens não ficarão salvas ao fechar.</p>
+      <p class="hint" id="emptyImgs">Nenhuma imagem ainda. Sem imagens, o app mostra um avatar de exemplo. Clique numa imagem depois para corrigir a marcação.</p>
+    </section>
+    <section id="p-set" role="tabpanel" hidden>
+      <h2>Câmera</h2>
+      <label class="field"><span>Câmera</span><select id="camsel"><option value="">Padrão</option></select></label>
+      <button class="btn" id="camrefresh" style="width:100%;margin:2px 0 4px">Atualizar lista de câmeras</button>
+      <label class="field"><span>Rastreio</span><select id="fps"><option value="auto">Automático</option><option value="12">12 FPS</option><option value="20">20 FPS</option><option value="30">30 FPS</option></select></label>
+      <label class="sw"><span>Uso óculos (suaviza mais)</span><input type="checkbox" id="glasses"><i></i></label>
+      <label class="sw"><span>Espelhar (como um espelho)</span><input type="checkbox" id="mirror" checked><i></i></label>
+      <label class="sw"><span>Mostrar prévia da câmera</span><input type="checkbox" id="showcam"><i></i></label>
+      <label class="sw"><span>Ligar câmera ao abrir</span><input type="checkbox" id="auto"><i></i></label>
+      <label class="sw"><span>Esconder o avatar quando eu sair</span><input type="checkbox" id="hideidle" checked><i></i></label>
+      <label class="field"><span>Esperar antes de esconder</span><input type="range" id="hideafter" min="1" max="10" step="0.5" value="2"><output id="hideafter-v"></output></label>
+      <p class="hint">Se o rosto sumir da câmera (ex.: levantar da cadeira), o avatar some depois desse tempo e volta sozinho quando você reaparece.</p>
+      <h2>Sensibilidade</h2>
+      <label class="field"><span>Expressões</span><input type="range" id="sens" min="0.5" max="2" step="0.1" value="1"><output id="sens-v"></output></label>
+      <label class="field"><span>Boca</span><input type="range" id="msens" min="0.5" max="2" step="0.1" value="1"><output id="msens-v"></output></label>
+      <label class="field"><span>Movimento</span><input type="range" id="move" min="0" max="2" step="0.1" value="1"><output id="move-v"></output></label>
+      <details><summary>Ajuste fino por expressão</summary>
+        <label class="field"><span>Feliz</span><input type="range" id="kf" min="0.5" max="2" step="0.1" value="1"><output id="kf-v"></output></label>
+        <label class="field"><span>Triste</span><input type="range" id="kt" min="0.5" max="2" step="0.1" value="1"><output id="kt-v"></output></label>
+        <label class="field"><span>Bravo</span><input type="range" id="kb" min="0.5" max="2" step="0.1" value="1"><output id="kb-v"></output></label>
+        <label class="field"><span>Surpreso</span><input type="range" id="ks" min="0.5" max="2" step="0.1" value="1"><output id="ks-v"></output></label>
+        <label class="field"><span>Beijinho</span><input type="range" id="kk" min="0.5" max="2" step="0.1" value="1"><output id="kk-v"></output></label>
+        <label class="field"><span>Medo</span><input type="range" id="km" min="0.5" max="2" step="0.1" value="1"><output id="km-v"></output></label>
+      </details>
+      <h2>Microfone (boca pela voz)</h2>
+      <label class="sw"><span>Abrir a boca quando eu falar</span><input type="checkbox" id="mic"><i></i></label>
+      <label class="field"><span>Microfone</span><select id="micsel"><option value="">Padrão</option></select></label>
+      <label class="field"><span>Boca controlada por</span><select id="micmode"><option value="mic">Só microfone</option><option value="both">Microfone + câmera</option></select></label>
+      <label class="field"><span>Limiar (ruído)</span><input type="range" id="micth" min="-80" max="-15" step="1" value="-50"><output id="micth-v"></output></label>
+      <label class="field"><span>Sensibilidade</span><input type="range" id="micgain" min="0.5" max="3" step="0.1" value="1"><output id="micgain-v"></output></label>
+      <div class="mt"><span>Nível</span><div class="b"><i id="micbar"></i><u id="micmark" style="left:50%"></u></div><output id="micdb"></output></div>
+      <p class="hint" id="micMsg">Fale normalmente: a barra deve passar da marca verde. Se a boca abrir com o ruído de fundo, suba o limiar.</p>
+      <h2>Imagem</h2>
+      <label class="field"><span>Tempo mínimo por imagem</span><input type="range" id="hold" min="0" max="300" step="10" value="80"><output id="hold-v"></output></label>
+      <div class="field"><span>Fundo (chroma key)</span>
+        <div class="swatches">
+          <button class="swatch" data-v="green" title="Verde" aria-label="Verde" style="background:#00b140"></button>
+          <button class="swatch" data-v="magenta" title="Magenta" aria-label="Magenta" style="background:#ff00ff"></button>
+          <button class="swatch" data-v="dark" title="Escuro" aria-label="Escuro" style="background:#15171c"></button>
+        </div>
+      </div>
+      <select id="bg" class="vh" tabindex="-1" aria-hidden="true"><option value="green">Verde</option><option value="magenta">Magenta</option><option value="dark">Escuro</option></select>
+      <label class="field"><span>Qualidade das imagens</span><select id="imax"><option value="768" selected>Leve (768 px)</option><option value="1024">Normal (1024 px)</option><option value="1536">Alta (1536 px)</option></select></label>
+      <h2>Movimento 2.5D</h2>
+      <label class="sw"><span>Dar vida ao avatar (malha)</span><input type="checkbox" id="warp" checked><i></i></label>
+      <label class="field"><span>Intensidade</span><input type="range" id="warpint" min="0" max="2" step="0.1" value="1"><output id="warpint-v"></output></label>
+      <label class="sw"><span>Respiração parada</span><input type="checkbox" id="breath" checked><i></i></label>
+      <label class="field"><span>Cabelo e roupa (mola)</span><input type="range" id="sway" min="0" max="2" step="0.1" value="1"><output id="sway-v"></output></label>
+      <label class="field"><span>Qualidade da malha</span><select id="warpq"><option value="12">Leve (12×12)</option><option value="20" selected>Normal (20×20)</option><option value="28">Alta (28×28)</option></select></label>
+      <p class="hint">Dá parallax ao virar a cabeça, respiração e balanço com atraso, usando as imagens que você já tem. Se o PC engasgar, use a malha leve ou desligue.</p>
+      <div id="spoutBox" hidden>
+        <h2>Spout (OBS)</h2>
+        <label class="sw"><span>Enviar avatar com fundo transparente</span><input type="checkbox" id="spout"><i></i></label>
+        <label class="field"><span>Tamanho</span><select id="spoutsz"><option value="512" selected>512 × 512</option><option value="720">720 × 720</option><option value="1080">1080 × 1080 (pesado)</option></select></label>
+        <p class="hint" id="spoutMsg">Na OBS: fonte "Spout2 Capture" e escolha "Mini VTuber".</p>
+      </div>
+      <p class="hint" id="spoutLinux" hidden><b>Linux:</b> o Spout não existe aqui. Deixe esta janela visível e, na OBS, use <b>Captura de Janela</b> + filtro <b>Chroma Key</b> na cor do fundo (verde por padrão). O botão Ocultar (H) esconde o painel e deixa só o avatar.</p>
+      <h2>Desempenho</h2>
+      <button class="btn" id="eco" style="width:100%">Modo econômico (PC mais fraco)</button>
+      <p class="hint">Deixa as imagens em 768 px, o Spout em 512, o rastreio em 12 FPS, a malha 2.5D no modo leve e esconde a prévia. Não liga nem desliga o Spout nem o microfone.</p>
+      <h2>Padrões</h2>
+      <button class="btn" id="resetCfg" style="width:100%">Restaurar ajustes padrão</button>
+      <p class="hint">Volta câmera, sensibilidade, avatar e Spout ao padrão. Não apaga imagens nem treinos, e mantém a câmera e o microfone escolhidos.</p>
+      <h2>Dicas</h2>
+      <p class="hint">H esconde o painel. Teclas 1 a 7 forçam uma expressão e 0 solta.</p>
+      <p class="hint">No app instalado, funcionam mesmo com o jogo aberto: Ctrl+Shift+F1 a F7 forçam a expressão, Ctrl+Shift+F8 solta e Ctrl+Shift+F9 mostra ou esconde o painel.</p>
+      <p class="hint">Na OBS: Captura de Janela + filtro Chroma Key com a cor do fundo. Não minimize a janela. Com o Spout ligado, pode minimizar (só não feche).</p>
+      <p class="hint">Se a live engasgar, fixe o rastreio em 12 FPS e desligue a prévia.</p>
+    </section>
+  </div>
+</aside>
+<main><canvas id="stage"></canvas><div id="trainOv" hidden><small>Faça a expressão</small><b id="trainOvName"></b><span id="trainOvNum"></span><button class="btn" id="trainCancel">Cancelar</button></div><div id="hud"><span class="dot"></span><span id="hudtxt">Aguardando.</span></div></main>
+<div id="wizard" hidden role="dialog" aria-modal="true" aria-label="Classificar imagens">
+  <div class="wcard">
+    <div class="pic"><img id="wimg" alt="Imagem a classificar"></div>
+    <div class="wside">
+      <div class="wtop"><b id="wprog"></b><button class="btn" id="wclose">Fechar</button></div>
+      <div class="bar"><i id="wbar"></i></div>
+      <div id="wname"></div>
+      <div id="wgroups"></div>
+      <div class="nav"><button class="btn" id="wprev">← Anterior</button><button class="btn" id="wsame">Igual à anterior</button><button class="btn primary" id="wnext">Próxima →</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+window.__showErr = () => { if (!window.__errs.length) return; $('errbox').hidden = false; $('errtxt').textContent = window.__errs.slice(-3).join('\n'); };
+window.__showErr();
+$('errcopy').onclick = () => navigator.clipboard && navigator.clipboard.writeText(window.__errs.join('\n'));
+$('errclose').onclick = () => { $('errbox').hidden = true; };
+const cv = $('stage'), vid = $('cam');
+let ctx = cv.getContext('2d', {alpha: false});
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const EXPR = ['feliz', 'surpreso', 'bravo', 'triste', 'piscadinha', 'beijinho', 'medo'];
+const OPT = {eyes: ['aberto', 'meio', 'fechado', 'qualquer'], mouth: ['fechada', 'meia', 'aberta', 'qualquer'], expr: ['neutro', ...EXPR, 'qualquer']};
+const EY = {aberto: 0, meio: 1, fechado: 2}, MO = {fechada: 0, meia: 1, aberta: 2};
+const BG = {green: '#00b140', magenta: '#ff00ff', dark: '#15171c'};
+const S = {roll: 0, yaw: 0, pitch: 0, x: 0, y: 0, mouth: 0, brow: 0, blinkL: 0, blinkR: 0, expr: 'neutro'};
+const T = {roll: 0, yaw: 0, pitch: 0, x: 0, y: 0, mouth: 0, brow: 0, blinkL: 0, blinkR: 0, eyeLvl: 0};
+const list = [];
+let db = null, dirty = true, forced = null, detected = 'neutro', cand = 'neutro', cnt = 0, avatarHidden = false;
+let mesh = null, running = false, busy = false, lastT = 0, avg = 15, face = true, lostAt = 0, lastResAt = 0, lastSeen = 0, faceRun = 0, fcount = 0;
+let rs = null, N = null, calib = null, cA = false, cB = false, wantCam = '', wantMic = '';
+const touch = () => dirty = true;
+let hudMsg = '', lastK = '', dbgV = {}, lastD = 0, lastM = 0;
+
+/* ---------- configurações ---------- */
+const IS_LINUX = (window.desktop && window.desktop.platform === 'linux') || /Linux/.test(navigator.userAgent);
+const IDS = ['fps', 'glasses', 'mirror', 'showcam', 'auto', 'hideidle', 'hideafter', 'sens', 'msens', 'move', 'bg', 'imax', 'warp', 'warpint', 'breath', 'sway', 'warpq', 'spout', 'spoutsz', 'mic', 'micmode', 'micth', 'micgain', 'hold', 'kf', 'kt', 'kb', 'ks', 'kk', 'km'];
+const cfg = {};
+const DEF = {};
+for (const id of IDS) { const e = $(id); DEF[id] = e.type === 'checkbox' ? e.checked : e.value; }
+function readCfg() { for (const id of IDS) { const e = $(id); cfg[id] = e.type === 'checkbox' ? e.checked : e.type === 'range' ? +e.value : e.value; } }
+function saveCfg() { try { localStorage.setItem('mvt-cfg', JSON.stringify({...cfg, camsel: wantCam, micsel: wantMic})); } catch (e) {} }
+try {
+  const sv = JSON.parse(localStorage.getItem('mvt-cfg') || '{}');
+  for (const id of IDS) if (id in sv) { const e = $(id); if (e.type === 'checkbox') e.checked = sv[id]; else e.value = sv[id]; }
+  wantCam = sv.camsel || ''; wantMic = sv.micsel || '';
+} catch (e) {}
+readCfg(); syncUI();
+// trilho preenchido dos sliders (a cor acompanha o valor)
+const fillRange = e => e.style.setProperty('--p', ((e.value - e.min) / (e.max - e.min) * 100) + '%');
+document.querySelectorAll('input[type=range]').forEach(e => { fillRange(e); e.addEventListener('input', () => fillRange(e)); });
+vid.classList.toggle('show', cfg.showcam);
+IDS.forEach(id => $(id).addEventListener('input', () => {
+  readCfg(); saveCfg(); syncUI();
+  if (id === 'showcam') vid.classList.toggle('show', cfg.showcam);
+  if (id === 'imax') reprocess();
+  if (id === 'spout' || id === 'spoutsz') applySpout();
+  if (id === 'mic') (cfg.mic ? micStart() : micStop());
+  touch();
+}));
+$('micsel').onchange = () => { wantMic = $('micsel').value; saveCfg(); if (mic.on) micStop().then(micStart); };
+$('camsel').onchange = async () => {
+  const prev = curCam; wantCam = $('camsel').value; saveCfg();
+  if (!running) return;
+  setStatus('Trocando de câmera…', 'work');
+  try { const note = await openCam(); setStatus(note || 'Procurando rosto…', note ? 'warn' : 'work', note ? 8000 : 0); }
+  catch (e) { wantCam = prev; $('camsel').value = prev; saveCfg(); setStatus(camError(e) + ' Mantendo a câmera anterior.', 'bad', 8000); }
+};
+$('camrefresh').onclick = () => refreshCams().catch(() => {});
+
+/* ---------- armazenamento das imagens (IndexedDB) ---------- */
+const idb = (mode, fn) => new Promise((res, rej) => {
+  if (!db) return res();
+  const tx = db.transaction('imgs', mode), r = fn(tx.objectStore('imgs'));
+  tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error);
+});
+const save = it => idb('readwrite', s => s.put({name: it.name, file: it.file, eyes: it.eyes, mouth: it.mouth, expr: it.expr})).catch(() => {});
+
+function guess(name) {
+  let n = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\.[a-z0-9]+$/, '');
+  let eyes = 'aberto', mouth = 'fechada', expr = 'neutro';
+  const mm = n.match(/boca[\W_]*(fechad|abert|meia|meio|semi)|mouth[\W_]*(clos|open|half)|(clos|open)[\W_]*mouth/);
+  if (mm) { mouth = /abert|open/.test(mm[0]) ? 'aberta' : /mei|semi|half/.test(mm[0]) ? 'meia' : 'fechada'; n = n.replace(mm[0], ' '); }
+  if (/piscadinha|wink/.test(n)) expr = 'piscadinha';
+  else if (/feliz|happy|sorri|smile|alegr/.test(n)) expr = 'feliz';
+  else if (/surpres|surpris|shock/.test(n)) expr = 'surpreso';
+  else if (/brav|angry|raiva|irritad|furios/.test(n)) expr = 'bravo';
+  else if (/trist|sad|chor|cry/.test(n)) expr = 'triste';
+  else if (/beij|kiss|pucker/.test(n)) expr = 'beijinho';
+  else if (/medo|fear|scared|afraid|assust|terror|horror|apavor/.test(n)) expr = 'medo';
+  if (/fech|clos|blink|piscando|dormi|sleep/.test(n)) eyes = 'fechado'; else if (/meio|half|semi/.test(n)) eyes = 'meio';
+  return {eyes, mouth, expr};
+}
+
+// decodifica poucas imagens por vez: abrir 40 PNGs grandes em paralelo chegava a ~3x o uso final de RAM
+async function mapLimit(items, n, fn) {
+  const out = new Array(items.length); let i = 0;
+  await Promise.all(Array.from({length: Math.min(n, items.length)}, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]); } }));
+  return out;
+}
+// reduz cada PNG ao tamanho máximo escolhido: economiza muita memória de vídeo/RAM
+async function build(rec) {
+  const url = rec.url || URL.createObjectURL(rec.file);
+  let bmp = await createImageBitmap(rec.file);
+  const k = Math.min(1, +cfg.imax / Math.max(bmp.width, bmp.height));
+  if (k < 1) {
+    const small = await createImageBitmap(bmp, {resizeWidth: Math.round(bmp.width * k), resizeHeight: Math.round(bmp.height * k), resizeQuality: 'high'});
+    bmp.close(); bmp = small;
+  }
+  const c = document.createElement('canvas'); c.width = c.height = 112;
+  const s = Math.min(112 / bmp.width, 112 / bmp.height);
+  c.getContext('2d').drawImage(bmp, (112 - bmp.width * s) / 2, (112 - bmp.height * s) / 2, bmp.width * s, bmp.height * s);
+  return {...rec, url, bmp, thumb: c.toDataURL()};
+}
+const sortList = () => list.sort((a, b) => a.name.localeCompare(b.name, 'pt', {numeric: true}));
+let reprocessing = false, reprocessAgain = false;
+async function reprocess() {
+  if (reprocessing) { reprocessAgain = true; return; }   // trocou a qualidade de novo durante o trabalho: refaz no fim
+  reprocessing = true;
+  try {
+    for (const it of list) { const n = await build(it).catch(() => null); if (n) { wrDrop(it.bmp); it.bmp.close(); it.bmp = n.bmp; it.thumb = n.thumb; } }
+    renderList(); touch();
+  } finally {
+    reprocessing = false;
+    if (reprocessAgain) { reprocessAgain = false; reprocess(); }
+  }
+}
+
+let holdUntil = 0;
+function setStatus(msg, k = '', hold = 0) {
+  const now = performance.now();
+  if (!hold && now < holdUntil) return;
+  if (hold) holdUntil = now + hold;
+  if (msg === hudMsg && k === lastK) return;
+  hudMsg = msg; lastK = k;
+  $('status').textContent = msg; $('scard').dataset.k = k; $('hud').dataset.k = k; updateHud();
+}
+function updateHud() { $('hudtxt').textContent = hudMsg + (running && S.expr !== 'neutro' ? ' · ' + S.expr : ''); }
+function updateBadges() {
+  const hb = $('hiddenBadge'), sb = $('spoutBadge'), box = $('badges');
+  if (!hb || !sb) return;
+  hb.hidden = !avatarHidden;
+  sb.hidden = !spOn;
+  sb.textContent = 'Spout ' + cfg.spoutsz;
+  box.hidden = hb.hidden && sb.hidden;
+}
+function syncUI() {
+  for (const id of ['sens', 'msens', 'move', 'warpint', 'sway', 'kf', 'kt', 'kb', 'ks', 'kk', 'km']) $(id + '-v').textContent = (+$(id).value).toFixed(1) + '×';
+  $('hold-v').textContent = (+$('hold').value) + ' ms';
+  $('micgain-v').textContent = (+$('micgain').value).toFixed(1) + '×';
+  $('micth-v').textContent = (+$('micth').value) + ' dB';
+  $('micmark').style.left = clamp((+$('micth').value + 80) / 80) * 100 + '%';
+  $('hideafter-v').textContent = (+$('hideafter').value).toFixed(1) + ' s';
+  document.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === $('bg').value));
+}
+function setForced(x) { forced = x; shown = ''; touch(); }
+function updateExprUI() {
+  for (const b of $('exprChips').children) {
+    const e = b.dataset.e;
+    b.setAttribute('aria-pressed', e === 'auto' ? forced === null : forced === e);
+    b.classList.toggle('det', forced === null && e === detected);
+  }
+  $('exprHint').textContent = forced ? 'Forçada: ' + forced + '. Clique de novo para voltar ao automático.' : 'Detectada: ' + detected + '. Clique numa expressão para forçar, útil para testar suas imagens.';
+  updateHud();
+}
+
+function renderList() {
+  const box = $('imgList'); box.textContent = '';
+  list.forEach((it, idx) => {
+    const t = document.createElement('div'); t.className = 'tile';
+    const o = document.createElement('button'); o.className = 'open'; o.title = it.name; o.setAttribute('aria-label', 'Editar ' + it.name);
+    const im = document.createElement('span'); im.className = 'im';
+    const img = document.createElement('img'); img.src = it.thumb; img.alt = ''; im.appendChild(img);
+    const e = document.createElement('em'); e.textContent = it.expr;
+    const sm = document.createElement('small'); sm.textContent = 'olhos ' + it.eyes + ' · boca ' + it.mouth;
+    o.append(im, e, sm); o.onclick = () => wOpen(idx);
+    const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.title = 'Remover'; x.setAttribute('aria-label', 'Remover ' + it.name);
+    x.onclick = () => { list.splice(list.indexOf(it), 1); wrDrop(it.bmp); it.bmp.close(); URL.revokeObjectURL(it.url); idb('readwrite', s => s.delete(it.name)).catch(() => {}); renderList(); touch(); };
+    t.append(o, x); box.appendChild(t);
+  });
+  $('emptyImgs').hidden = list.length > 0;
+  const cov = $('cov'); cov.textContent = '';
+  for (const e of ['neutro', ...EXPR]) {
+    const c = document.createElement('span'); c.className = 'cov' + (list.some(i => i.expr === e) ? ' has' : ''); c.textContent = e; cov.appendChild(c);
+  }
+}
+
+async function addFiles(fs, opts = {}) {
+  fs = [...fs].filter(f => f.type.startsWith('image/'));
+  if (!fs.length) return;
+  const recs = fs.map(f => { const o = list.find(x => x.name === f.name); const t = opts.tags && opts.tags[f.name]; return {name: f.name, file: f, fresh: !o && !t, ...(t || (o ? {eyes: o.eyes, mouth: o.mouth, expr: o.expr} : guess(f.name)))}; });
+  const built = (await mapLimit(recs, 2, r => build(r).catch(() => null))).filter(Boolean);
+  for (const b of built) {
+    const i = list.findIndex(x => x.name === b.name);
+    if (i >= 0) { wrDrop(list[i].bmp); list[i].bmp.close(); URL.revokeObjectURL(list[i].url); list.splice(i, 1); }
+    list.push(b); save(b);
+  }
+  sortList(); renderList(); touch();
+  const fi = list.findIndex(i => i.fresh); list.forEach(i => i.fresh = false);
+  if (fi >= 0 && opts.wizard !== false) wOpen(fi);
+}
+$('files').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; addFiles(fs); };
+$('clear').onclick = () => {
+  if (!list.length) return;
+  if (!confirm('Remover todas as ' + list.length + ' imagens do app? O backup exportado não é afetado.')) return;
+  list.forEach(i => { wrDrop(i.bmp); i.bmp.close(); URL.revokeObjectURL(i.url); });
+  list.length = 0; idb('readwrite', s => s.clear()).catch(() => {});
+  renderList(); touch();
+};
+['dragenter', 'dragover'].forEach(ev => addEventListener(ev, e => { e.preventDefault(); $('drop').classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => addEventListener(ev, e => { e.preventDefault(); $('drop').classList.remove('over'); }));
+addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) { tab('imgs'); addFiles(e.dataTransfer.files); } });
+
+/* ---------- assistente de classificação ---------- */
+let wi = 0;
+function wShow(i) {
+  if (!list.length) { wClose(); return; }
+  wi = Math.max(0, Math.min(list.length - 1, i));
+  const it = list[wi];
+  $('wprog').textContent = 'Imagem ' + (wi + 1) + ' de ' + list.length;
+  $('wbar').style.width = ((wi + 1) / list.length * 100) + '%';
+  $('wname').textContent = it.name; $('wimg').src = it.url;
+  const g = $('wgroups'); g.textContent = '';
+  for (const [k, lab] of [['eyes', 'Olhos'], ['mouth', 'Boca'], ['expr', 'Expressão']]) {
+    const box = document.createElement('div'); box.className = 'grp';
+    const t = document.createElement('h3'); t.textContent = lab;
+    const chips = document.createElement('div'); chips.className = 'chips';
+    OPT[k].forEach(o => {
+      const b = document.createElement('button'); b.className = 'chip'; b.textContent = o; b.setAttribute('aria-pressed', it[k] === o);
+      b.onclick = () => { it[k] = o; save(it); touch(); wShow(wi); };
+      chips.appendChild(b);
+    });
+    box.append(t, chips); g.appendChild(box);
+  }
+  $('wprev').disabled = $('wsame').disabled = wi === 0;
+  $('wnext').textContent = wi === list.length - 1 ? 'Concluir' : 'Próxima →';
+}
+function wOpen(i) { $('wizard').hidden = false; wShow(i || 0); }
+function wClose() { $('wizard').hidden = true; renderList(); }
+$('wiz').onclick = () => list.length ? wOpen(0) : $('files').click();
+$('wclose').onclick = wClose;
+$('wprev').onclick = () => wShow(wi - 1);
+$('wsame').onclick = () => { const p = list[wi - 1], it = list[wi]; it.eyes = p.eyes; it.mouth = p.mouth; it.expr = p.expr; save(it); touch(); wShow(wi); };
+$('wnext').onclick = () => wi === list.length - 1 ? wClose() : wShow(wi + 1);
+
+/* ---------- câmera e rastreamento ---------- */
+let curCam = '';
+const gum = v => navigator.mediaDevices.getUserMedia({video: v});
+async function refreshCams() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  const ds = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  const sel = $('camsel'); sel.textContent = '';
+  sel.add(new Option('Padrão', ''));
+  ds.forEach((d, i) => sel.add(new Option(d.label || 'Câmera ' + (i + 1), d.deviceId)));
+  sel.value = wantCam;
+  if (sel.value !== wantCam) sel.value = '';
+}
+async function openCam() {
+  const base = {width: 320, height: 240, frameRate: {ideal: 30, max: 30}};
+  let stream, note = '';
+  try { stream = await gum(wantCam ? {...base, deviceId: {exact: wantCam}} : base); }
+  catch (e) {
+    // só cai para a câmera padrão se a escolhida não existe mais; outros erros (em uso, sem permissão) aparecem na tela
+    if (!wantCam || !(e.name === 'OverconstrainedError' || e.name === 'NotFoundError')) throw e;
+    wantCam = ''; note = 'A câmera escolhida não está disponível; usando a padrão.';
+    stream = await gum(base);
+  }
+  const old = vid.srcObject;
+  vid.srcObject = stream;
+  startPump(stream.getVideoTracks()[0]);
+  if (old) old.getTracks().forEach(t => t.stop());
+  stream.getVideoTracks()[0].onended = () => { if (running) { stop(); setStatus('Câmera desconectada.', 'bad', 8000); } };
+  await vid.play();
+  curCam = wantCam;
+  await refreshCams();
+  rs = null; N = null; calib = null; lastVT = -1;   // outra câmera: recalibra sozinho
+  return note;
+}
+
+// Com a janela minimizada o Chromium para de atualizar o <video>. Por isso os quadros vêm direto da trilha da câmera
+// (MediaStreamTrackProcessor), que não depende da tela. Se não existir, volta a usar o <video>.
+let pump = null, dsCv = null, dsCx = null, trkW = 320, trkH = 240;
+function stopPump() {
+  const p = pump; pump = null;
+  if (!p) return;
+  p.dead = true;
+  try { p.reader.cancel(); } catch (e) {}
+  if (p.frame) { try { p.frame.close(); } catch (e) {} p.frame = null; }
+}
+function startPump(track) {
+  stopPump();
+  if (!track || typeof MediaStreamTrackProcessor !== 'function') return;
+  try {
+    const p = {reader: new MediaStreamTrackProcessor({track}).readable.getReader(), frame: null, seq: 0, taken: 0, last: performance.now(), dead: false};
+    pump = p;
+    (async () => {
+      try {
+        for (;;) {
+          const r = await p.reader.read();
+          if (r.done) break;
+          if (p.dead) { r.value.close(); break; }
+          if (p.frame) p.frame.close();   // guarda só o quadro mais novo
+          p.frame = r.value; p.seq++; p.last = performance.now();
+        }
+      } catch (e) {}
+    })();
+  } catch (e) { pump = null; }
+}
+// devolve um canvas com o quadro novo da câmera (reduzido a 320 px de largura) ou null se ainda não há quadro novo
+function takeFrame() {
+  let src, w, h;
+  if (pump && performance.now() - pump.last > 3000) stopPump();   // a trilha parou de entregar: cai para o <video>
+  if (pump) {
+    if (!pump.frame || pump.seq === pump.taken) return null;
+    pump.taken = pump.seq; src = pump.frame; w = src.displayWidth; h = src.displayHeight;
+  } else {
+    if (vid.readyState < 2 || vid.currentTime === lastVT) return null;
+    lastVT = vid.currentTime; src = vid; w = vid.videoWidth; h = vid.videoHeight;
+  }
+  if (!(w > 0) || !(h > 0)) return null;
+  const dw = Math.min(w, 320), dh = Math.max(1, Math.round(h * dw / w));
+  if (!dsCv) { dsCv = document.createElement('canvas'); dsCx = dsCv.getContext('2d'); }
+  if (dsCv.width !== dw || dsCv.height !== dh) { dsCv.width = dw; dsCv.height = dh; }
+  dsCx.drawImage(src, 0, 0, dw, dh);
+  trkW = dw; trkH = dh;
+  return dsCv;
+}
+
+let starting = false, errs = 0, lastVT = -1, sendId = 0;
+function camError(e) {
+  const n = e && e.name;
+  return n === 'NotAllowedError' ? 'Permissão da câmera negada. Libere o acesso e tente de novo.'
+    : n === 'NotFoundError' ? 'Nenhuma câmera encontrada.'
+    : n === 'NotReadableError' ? 'A câmera está em uso por outro programa. Feche-o (ou a fonte da câmera na OBS) e tente de novo.'
+    : (e && e.message) || String(e);
+}
+async function start() {
+  if (running || starting) return;
+  starting = true;
+  setStatus('Abrindo câmera…', 'work');
+  try {
+    await window.__mpReady;
+    if (typeof FaceMesh === 'undefined') throw new Error(window.desktop ? 'não consegui carregar o rastreador (pasta vendor/mediapipe ausente ou corrompida)' : 'não consegui carregar o rastreador (verifique a internet)');
+    const note = await openCam();
+    if (!mesh) {
+      mesh = new FaceMesh({locateFile: f => window.__MP + f});
+      mesh.setOptions({maxNumFaces: 1, refineLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5});
+      mesh.onResults(onResults);
+    }
+    rs = null; N = null; calib = null; face = true; running = true;
+    lastSeen = performance.now(); faceRun = 0;
+    setStatus(note ? note + ' Procurando rosto…' : 'Procurando rosto…', note ? 'warn' : 'work', note ? 8000 : 0);
+    $('start').textContent = 'Desligar câmera'; $('start').classList.add('on');
+    ensureTicker();
+  } catch (e) { setStatus(camError(e), 'bad'); } finally { starting = false; }
+}
+function stop() {
+  running = false; stopPump();
+  busy = false; sendId++;   // um quadro do rastreador ainda a caminho não pode travar o próximo início
+  if (vid.srcObject) { vid.srcObject.getTracks().forEach(t => t.stop()); vid.srcObject = null; }
+  $('start').textContent = 'Ligar câmera'; $('start').classList.remove('on');
+  setStatus('Câmera desligada.', ''); $('stats').textContent = '';
+  ensureTicker();
+}
+
+// roda no ritmo real da câmera (sem processar quadros repetidos) e se adapta à velocidade do PC
+// chamado pelo relógio (onTick), não pelo requestAnimationFrame: assim continua com a janela minimizada
+function trackTick() {
+  if (!running || busy || !mesh) return;
+  const now = performance.now();
+  const iv = !face ? 125 : cfg.fps === 'auto' ? clamp(avg * 3, 42, 125) : 1000 / +cfg.fps;
+  if (now - lastT < iv - 4) return;
+  const src = takeFrame();
+  if (!src) return;
+  lastT = now; busy = true;
+  const id = ++sendId;
+  // se o rastreador travar, solta o loop em vez de ficar parado para sempre
+  const wd = setTimeout(() => { if (busy && id === sendId) { busy = false; sendId++; setStatus('O rastreador demorou a responder. Tentando de novo…', 'warn'); } }, 4000);
+  mesh.send({image: src})
+    .then(() => { errs = 0; })
+    .catch(e => { if (++errs === 3) setStatus('Erro no rastreador: ' + ((e && e.message) || e), 'bad'); })
+    .finally(() => { clearTimeout(wd); if (id !== sendId) return; busy = false; avg += (performance.now() - now - avg) * 0.2; });
+}
+
+function startCalib() {
+  if (!rs) return;
+  calib = [];
+  setStatus('Calibrando… rosto relaxado, olhando para frente.', 'work');
+}
+function avgCalib(a) {
+  const o = {};
+  for (const k in a[0]) {
+    const v = a.map(x => x[k]);
+    if (k === 'eyeA' || k === 'eyeB') o[k] = v.sort((p, q) => p - q)[Math.floor(v.length * 0.7)];
+    else o[k] = v.reduce((p, q) => p + q, 0) / v.length;
+  }
+  return o;
+}
+
+function onResults(res) {
+  if (!running) return;   // resultado que chegou depois de desligar a câmera
+  lastResAt = performance.now();
+  const L = res.multiFaceLandmarks && res.multiFaceLandmarks[0];
+  fcount++;
+  if (!L) { faceRun = 0; if (face) { face = false; lostAt = performance.now(); } setStatus('Rosto não encontrado.', 'warn'); return; }
+  face = true; faceRun++; lastSeen = performance.now();
+  const w = trkW, h = trkH;
+  const D = (i, j) => Math.hypot((L[i].x - L[j].x) * w, (L[i].y - L[j].y) * h);
+  const fH = D(10, 152), fW = D(234, 454);
+  const r = {
+    roll: Math.atan2((L[263].y - L[33].y) * h, (L[263].x - L[33].x) * w),
+    yaw: (L[1].x - (L[234].x + L[454].x) / 2) * w / fW,
+    pitch: (L[1].y - (L[33].y + L[263].y) / 2) * h / fH,
+    eyeA: D(159, 145) / D(33, 133), eyeB: D(386, 374) / D(362, 263),
+    mouth: D(13, 14) / fH, mw: D(61, 291) / fW,
+    lift: ((L[13].y + L[14].y) / 2 - (L[61].y + L[291].y) / 2) * h / fH,
+    brow: (D(105, 159) + D(334, 386)) / 2 / fH,
+    cx: (L[234].x + L[454].x) / 2, cy: (L[10].y + L[152].y) / 2
+  };
+  const a = cfg.glasses ? 0.4 : 0.7;
+  if (!rs) rs = {...r}; else for (const k in r) rs[k] += (r[k] - rs[k]) * a;
+  if (!N && !calib) startCalib();
+  if (calib) {
+    calib.push({...rs});
+    if (calib.length < 20) return;
+    N = avgCalib(calib); calib = null; cA = cB = false;
+    setStatus('Calibrado.', 'ok');
+  }
+  setStatus('Rastreando.', 'ok');
+  const m = cfg.mirror ? -1 : 1, k = cfg.sens, ct = cfg.glasses ? 0.68 : 0.6;
+  const ra = rs.eyeA / N.eyeA, rb = rs.eyeB / N.eyeB;
+  cA = ra < (cA ? ct + 0.12 : ct); cB = rb < (cB ? ct + 0.12 : ct);
+  T.roll = clamp(m * (rs.roll - N.roll), -0.6, 0.6);
+  T.yaw = clamp(m * (rs.yaw - N.yaw), -0.4, 0.4);
+  T.pitch = clamp(rs.pitch - N.pitch, -0.2, 0.2);
+  T.x = m * (rs.cx - N.cx); T.y = rs.cy - N.cy;
+  T.mouth = clamp((rs.mouth - N.mouth - 0.012) / (0.055 / cfg.msens));
+  T.eyeLvl = cA && cB ? 2 : ((ra + rb) / 2 < 0.85 ? 1 : 0);
+  // olho A fica à esquerda da imagem crua; com espelho vai para a direita da tela
+  T.blinkL = (m < 0 ? cB : cA) ? 1 : 0;
+  T.blinkR = (m < 0 ? cA : cB) ? 1 : 0;
+  T.brow = clamp((rs.brow - N.brow) / 0.02 * k, -1, 1);
+  const sc = {
+    feliz: clamp(((rs.mw - N.mw) / 0.07 + (rs.lift - N.lift) / 0.03) / 2 * k * cfg.kf),
+    triste: clamp((N.lift - rs.lift) / 0.025 * k * cfg.kt),
+    surpreso: T.mouth > 0.5 ? clamp((rs.brow - N.brow) / 0.02 * k * cfg.ks) : 0,
+    beijinho: T.mouth < 0.5 ? clamp((N.mw - rs.mw) / 0.07 * k * cfg.kk) : 0,
+    piscadinha: cA !== cB ? 1 : 0
+  };
+  // medo: sobrancelhas altas + olhos bem abertos + boca entreaberta esticada, sem sorriso
+  const wide = clamp(((ra + rb) / 2 - 1) / 0.25), stretch = clamp((rs.mw - N.mw) / 0.05), browUp = clamp((rs.brow - N.brow) / 0.02);
+  sc.medo = T.mouth > 0.1 && T.mouth < 0.5 && sc.feliz < 0.4 && !(cA || cB) ? clamp((browUp + wide + stretch) / 3 * 1.5 * k * cfg.km) : 0;
+  sc.bravo = sc.feliz < 0.4 ? clamp((N.brow - rs.brow) / 0.015 * k * cfg.kb) : 0;
+  // características do rosto relativas ao rosto neutro (usadas para ensinar e reconhecer expressões)
+  fvNow = [(rs.mw - N.mw) / 0.05, (rs.lift - N.lift) / 0.03, (rs.brow - N.brow) / 0.02, (rs.mouth - N.mouth) / 0.05, (ra - 1) / 0.4, (rb - 1) / 0.4];
+  if (train.phase === 'capture') train.samples.push(fvNow.slice());
+  for (const e of EXPR) if (profiles[e]) sc[e] = profScore(e, fvNow, k * (cfg[FKEY[e]] || 1));
+  dbgV = {...sc, boca: T.mouth, voz: mic.level, olhoD: clamp(1 - ra), olhoE: clamp(1 - rb)};
+  let ex = 'neutro';
+  const thr = e => e === detected ? 0.4 : 0.6;
+  const own = EXPR.filter(e => profiles[e] && sc[e] >= thr(e));
+  if (own.length) ex = own.reduce((a, b) => sc[b] > sc[a] ? b : a);   // o que você ensinou vence o padrão
+  else for (const e of ['piscadinha', 'surpreso', 'medo', 'bravo', 'feliz', 'triste', 'beijinho']) if (!profiles[e] && sc[e] >= thr(e)) { ex = e; break; }
+  if (ex === cand) cnt++; else { cand = ex; cnt = 1; }
+  if (cnt >= (ex === 'piscadinha' || cfg.glasses ? 5 : 3)) detected = ex;
+}
+
+/* ---------- desenho ---------- */
+function pick() {
+  if (!list.length) return null;
+  let ex = S.expr;
+  if (!list.some(i => i.expr === ex)) ex = 'neutro';
+  let ey = T.eyeLvl;
+  if (ey === 1 && !list.some(i => i.eyes === 'meio')) ey = 0;
+  let mo = S.mouth < 0.2 ? 0 : S.mouth < 0.55 ? 1 : 2;
+  if (mo === 1 && !list.some(i => i.mouth === 'meia')) mo = S.mouth > 0.35 ? 2 : 0;
+  let best = null, bc = 1e9;
+  for (const i of list) {
+    const c = (i.expr === ex ? 0 : i.expr === 'qualquer' ? 1 : 100)
+      + (i.eyes === 'qualquer' ? 1 : Math.abs(EY[i.eyes] - ey) * 10)
+      + (i.mouth === 'qualquer' ? 1 : Math.abs(MO[i.mouth] - mo) * 3);
+    if (c < bc) { bc = c; best = i; }
+  }
+  return best;
+}
+
+function drawDefault(s) {
+  const ex = S.expr, mv = cfg.move;
+  ctx.scale(s, s);
+  ctx.fillStyle = '#4a3a8c';
+  ctx.beginPath(); ctx.ellipse(0, 390, 240, 160, 0, Math.PI, 2 * Math.PI); ctx.fill();
+  ctx.save();
+  ctx.translate(S.yaw * 60 * mv, S.pitch * 90 * mv + 170); ctx.rotate(S.roll * mv); ctx.translate(0, -170);
+  const fx = S.yaw * 130 * mv, fy = S.pitch * 170 * mv;
+  ctx.fillStyle = '#5b3fa0'; ctx.beginPath(); ctx.arc(0, -30, 212, 0, 6.3); ctx.fill();
+  ctx.fillStyle = '#ffd9c2'; ctx.beginPath(); ctx.arc(0, -20, 185, 0, 6.3); ctx.fill();
+  ctx.fillStyle = '#5b3fa0'; ctx.beginPath(); ctx.ellipse(0, -105, 196, 112, 0, Math.PI, 2 * Math.PI); ctx.fill();
+  ctx.lineCap = 'round'; ctx.lineWidth = 6;
+  for (const sx of [-1, 1]) {
+    const x = sx * 68 + fx, y = -5 + fy, cl = (sx < 0 ? S.blinkL : S.blinkR) > 0.5;
+    ctx.strokeStyle = '#2b2140';
+    if (cl || ex === 'feliz') { ctx.beginPath(); ctx.arc(x, y + (cl ? -8 : 10), 20, (cl ? 0.15 : 1.15) * Math.PI, (cl ? 0.85 : 1.85) * Math.PI); ctx.stroke(); }
+    else { ctx.fillStyle = '#2b2140'; ctx.beginPath(); ctx.ellipse(x, y, ex === 'medo' ? 16 : 20, ex === 'surpreso' ? 36 : ex === 'medo' ? 34 : 28, 0, 0, 6.3); ctx.fill(); }
+    const t = ex === 'bravo' ? 14 : ex === 'triste' || ex === 'medo' ? -14 : 0, by = y - 52 - S.brow * 20 - (ex === 'medo' ? 10 : 0);
+    ctx.strokeStyle = '#3b2a70'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(x - sx * 24, by + t); ctx.lineTo(x + sx * 24, by - t); ctx.stroke(); ctx.lineWidth = 6;
+  }
+  const my = 88 + fy;
+  ctx.strokeStyle = ctx.fillStyle = '#7a2540';
+  ctx.beginPath();
+  if (ex === 'feliz') { ctx.arc(fx, my - 14, 34, 0.08 * Math.PI, 0.92 * Math.PI); ctx.fill(); }
+  else if (ex === 'bravo' || ex === 'triste') { ctx.arc(fx, my + 24, 24, 1.2 * Math.PI, 1.8 * Math.PI); ctx.stroke(); }
+  else if (ex === 'beijinho') { ctx.arc(fx, my, 12, 0, 6.3); ctx.fill(); }
+  else if (ex === 'medo') { ctx.ellipse(fx, my + 2, 24, 8 + S.mouth * 22, 0, 0, 6.3); ctx.fill(); }
+  else if (ex === 'surpreso' || S.mouth >= 0.08) { ctx.ellipse(fx, my, ex === 'surpreso' ? 18 : 26, 6 + S.mouth * 30, 0, 0, 6.3); ctx.fill(); }
+  else { ctx.arc(fx, my - 8, 22, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
+  if (ex === 'medo') { // gota de suor
+    ctx.fillStyle = '#7ad7ff'; ctx.beginPath(); ctx.moveTo(fx + 128, fy - 70); ctx.quadraticCurveTo(fx + 150, fy - 30, fx + 128, fy - 22); ctx.quadraticCurveTo(fx + 106, fy - 30, fx + 128, fy - 70); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* ---------- movimento 2.5D: a imagem vira uma malha que se deforma ---------- */
+/* Uma única textura e um único draw call. O custo é o mesmo de desenhar a imagem
+   normal; o que muda é que os vértices são movidos para dar parallax, respiração
+   e balanço com atraso (cabelo/roupa). Sem WebGL, cai no desenho antigo. */
+const WR = {
+  ok: false, lost: false, cv: null, gl: null, prog: null, loc: null,
+  vbo: null, uvbo: null, ibo: null, pos: null, uv: null, tex: new WeakMap(),
+  n: 0, icount: 0, t: 0, sway: 0, swayV: 0, lx: 0, lpx: 0, first: true
+};
+
+function wrInit() {
+  if (WR.gl) return true;
+  if (WR.lost) return false;
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl', {alpha: true, premultipliedAlpha: true, antialias: true, depth: false, preserveDrawingBuffer: true});
+    if (!gl) { WR.lost = true; return false; }
+    const sh = (type, src) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      return s;
+    };
+    const p = gl.createProgram();
+    gl.attachShader(p, sh(gl.VERTEX_SHADER,
+      'attribute vec2 a_pos;attribute vec2 a_uv;uniform vec2 u_res;varying vec2 v_uv;' +
+      'void main(){v_uv=a_uv;gl_Position=vec4(a_pos.x/u_res.x*2.0-1.0,1.0-a_pos.y/u_res.y*2.0,0.0,1.0);}'));
+    gl.attachShader(p, sh(gl.FRAGMENT_SHADER,
+      'precision mediump float;uniform sampler2D u_tex;varying vec2 v_uv;' +
+      'void main(){gl_FragColor=texture2D(u_tex,v_uv);}'));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    WR.cv = c; WR.gl = gl; WR.prog = p;
+    WR.loc = {pos: gl.getAttribLocation(p, 'a_pos'), uv: gl.getAttribLocation(p, 'a_uv'),
+              res: gl.getUniformLocation(p, 'u_res'), tex: gl.getUniformLocation(p, 'u_tex')};
+    WR.vbo = gl.createBuffer(); WR.uvbo = gl.createBuffer(); WR.ibo = gl.createBuffer();
+    c.addEventListener('webglcontextlost', e => {
+      e.preventDefault();
+      WR.lost = true; WR.ok = false; WR.gl = null; WR.tex = new WeakMap(); WR.n = 0;
+      touch();
+    });
+    WR.ok = true;
+    return true;
+  } catch (e) {
+    WR.lost = true; WR.ok = false;
+    return false;
+  }
+}
+
+function wrGrid(n) {
+  if (WR.n === n && WR.pos) return;
+  const gl = WR.gl, vn = (n + 1) * (n + 1);
+  WR.n = n;
+  WR.pos = new Float32Array(vn * 2);
+  WR.uv = new Float32Array(vn * 2);
+  const idx = new Uint16Array(n * n * 6);
+  for (let iy = 0; iy <= n; iy++) for (let ix = 0; ix <= n; ix++) {
+    const i = iy * (n + 1) + ix;
+    WR.uv[i * 2] = ix / n; WR.uv[i * 2 + 1] = iy / n;
+  }
+  let k = 0;
+  for (let iy = 0; iy < n; iy++) for (let ix = 0; ix < n; ix++) {
+    const a = iy * (n + 1) + ix, b = a + 1, c = a + n + 1, d = c + 1;
+    idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d;
+  }
+  WR.icount = idx.length;
+  gl.bindBuffer(gl.ARRAY_BUFFER, WR.uvbo); gl.bufferData(gl.ARRAY_BUFFER, WR.uv, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, WR.ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, WR.vbo); gl.bufferData(gl.ARRAY_BUFFER, WR.pos.byteLength, gl.DYNAMIC_DRAW);
+}
+
+// textura com alpha pré-multiplicado: evita a borda escura que o filtro linear criaria
+function wrTex(bmp) {
+  let t = WR.tex.get(bmp);
+  if (t) return t;
+  const gl = WR.gl;
+  t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  WR.tex.set(bmp, t);
+  return t;
+}
+function wrDrop(bmp) {
+  if (!bmp) return;
+  const t = WR.tex.get(bmp);
+  if (t && WR.gl) { try { WR.gl.deleteTexture(t); } catch (e) {} }
+  WR.tex.delete(bmp);
+}
+
+// mola do balanço: acompanha a velocidade da cabeça e volta com atraso
+function wrStep(dt) {
+  const d = Math.min(0.1, Math.max(0.001, dt / 1000));
+  WR.t += d;
+  if (!WR.first) {
+    const vx = ((S.yaw - WR.lx) + (S.x - WR.lpx) * 0.6) / d;
+    const tgt = Math.max(-0.06, Math.min(0.06, -vx * 0.012));
+    WR.swayV += (tgt - WR.sway) * 140 * d;
+    WR.swayV *= Math.exp(-d * 10);
+    WR.sway += WR.swayV * d;
+    WR.sway = Math.max(-0.09, Math.min(0.09, WR.sway));
+  }
+  WR.lx = S.yaw; WR.lpx = S.x; WR.first = false;
+}
+
+function wrDraw(it, w, h, s, mv) {
+  if (!wrInit()) return false;
+  const gl = WR.gl, b = it.bmp;
+  wrGrid(Math.max(8, Math.min(32, +cfg.warpq || 20)));
+  const tex = wrTex(b);
+  if (!tex) return false;
+
+  const k = Math.min(w * 0.9 / b.width, h * 0.9 / b.height);
+  const hw = b.width * k / 2, hh = b.height * k / 2;
+  const inten = +cfg.warpint || 0;
+  const turn = S.yaw * 0.22 * inten;            // um lado comprime, o outro estica
+  const pit = S.pitch * 0.14 * inten;           // leve esticada ao olhar para cima/baixo
+  const bend = S.roll * 0.35 * inten;           // tronco flexível: gira mais no alto
+  const br = cfg.breath ? Math.sin(WR.t * 1.7) * 0.012 * inten : 0;
+  const sw = WR.sway * 1.6 * (+cfg.sway || 0);
+  // mesma transformação do desenho antigo: centro + rotação + deslocamento de yaw/pitch
+  const ax = w / 2 + S.x * 500 * s * mv, ay = h / 2 + S.y * 350 * s * mv;
+  const dx = S.yaw * 160 * s * mv, dy = S.pitch * 200 * s * mv;
+  const th = S.roll * mv, ct = Math.cos(th), st = Math.sin(th);
+
+  const n = WR.n, pos = WR.pos;
+  for (let iy = 0; iy <= n; iy++) {
+    const v = iy / n * 2 - 1;
+    const y0 = v * hh;
+    const wt = (hh - y0) / (2 * hh);            // 0 no fundo, 1 no topo
+    const yb = (hh + (y0 - hh) * (1 + br) - br * hh * 0.2) * (1 + pit * (wt - 0.5));
+    for (let ix = 0; ix <= n; ix++) {
+      const u = ix / n * 2 - 1;
+      let x = u * hw * (1 + br * 0.4);
+      let y = yb;
+      // O lado que estica é o que se aproxima da câmera, ou seja, o contrário
+      // do lado para onde o nariz aponta. Se o avatar olha para a direita,
+      // o lado esquerdo da imagem vem para a frente e estica.
+      x *= 1 - turn * u;
+      const a = bend * wt * wt;
+      if (a) {
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const px = x, py = y - hh;
+        x = px * ca - py * sa;
+        y = hh + px * sa + py * ca;
+      }
+      x += sw * hw * wt * wt;                   // cabelo/roupa atrasa e balança mais no alto
+      const i = iy * (n + 1) + ix;
+      pos[i * 2] = ax + ct * (dx + x) - st * (dy + y);
+      pos[i * 2 + 1] = ay + st * (dx + x) + ct * (dy + y);
+    }
+  }
+
+  // Um único buffer WebGL, grande o bastante para a prévia e para o Spout.
+  // Sem isso, alternar entre 628×700 e 512×512 redimensionaria o canvas 60 vezes por segundo.
+  if (WR.cv.width < w || WR.cv.height < h) {
+    const side = Math.ceil(Math.max(1024, w, h) / 256) * 256;
+    WR.cv.width = WR.cv.height = side;
+  }
+  const ch = WR.cv.height;
+  gl.viewport(0, ch - h, w, h);   // desenha no canto superior esquerdo do canvas
+  gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.useProgram(WR.prog);
+  gl.uniform2f(WR.loc.res, w, h);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.uniform1i(WR.loc.tex, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, WR.vbo);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, pos);
+  gl.enableVertexAttribArray(WR.loc.pos);
+  gl.vertexAttribPointer(WR.loc.pos, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, WR.uvbo);
+  gl.enableVertexAttribArray(WR.loc.uv);
+  gl.vertexAttribPointer(WR.loc.uv, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, WR.ibo);
+  gl.drawElements(gl.TRIANGLES, WR.icount, gl.UNSIGNED_SHORT, 0);
+  gl.flush();
+  ctx.drawImage(WR.cv, 0, 0, w, h, 0, 0, w, h);
+  return true;
+}
+
+let cur = null, curSince = 0, holdT = 0;
+function chosen() {
+  const c = pick(), now = performance.now();
+  if (!cur || !list.includes(cur)) { cur = c; curSince = now; return cur; }
+  if (c !== cur) {
+    const wait = cfg.hold - (now - curSince);
+    if (wait <= 0) { cur = c; curSince = now; }
+    else if (!holdT) holdT = setTimeout(() => { holdT = 0; touch(); }, wait + 5);
+  }
+  return cur;
+}
+
+function draw(w = cv.width, h = cv.height, opaque = true) {
+  if (opaque) { ctx.fillStyle = BG[cfg.bg]; ctx.fillRect(0, 0, w, h); } else ctx.clearRect(0, 0, w, h);
+  if (avatarHidden) return;   // sem rosto: deixa só o fundo (janela) ou transparente (Spout)
+  const mv = cfg.move;
+  const s = Math.min(w / 640, h / 760);
+  const it = chosen();
+  if (it && cfg.warp) {
+    try { if (wrDraw(it, w, h, s, mv)) return; }   // malha 2.5D; se falhar, desenha como antes
+    catch (e) { WR.lost = true; WR.ok = false; WR.gl = null; }   // sem WebGL: cai no desenho antigo de vez
+  }
+  ctx.save();
+  ctx.translate(w / 2 + S.x * 500 * s * mv, h / 2 + S.y * 350 * s * mv);
+  if (it) {
+    const b = it.bmp, k = Math.min(w * 0.9 / b.width, h * 0.9 / b.height);
+    ctx.rotate(S.roll * mv); ctx.translate(S.yaw * 160 * s * mv, S.pitch * 200 * s * mv);
+    ctx.drawImage(b, -b.width * k / 2, -b.height * k / 2, b.width * k, b.height * k);
+  } else drawDefault(s);
+  ctx.restore();
+}
+
+// só redesenha quando algo muda: avatar parado quase não usa CPU/GPU
+let lastR = 0, lastS = 0, lastDraw = 0, lastRaf = 0, drawMs = 0, spMs = 0, needDraw = false, lastKey = '', shown = '';
+function render(now) {
+  const dt = Math.min(100, now - lastR || 16); lastR = now;
+  if (now - lastS > 1000) {
+    const parts = [];
+    if (running) parts.push('Rastreio: ' + avg.toFixed(0) + ' ms · ' + fcount + ' qps');
+    if (running || spOn) parts.push('Desenho: ' + drawMs.toFixed(1) + ' ms');
+    if (spOn) parts.push('Spout: ' + spMs.toFixed(1) + ' ms');
+    $('stats').textContent = parts.join(' · ');
+    fcount = 0; lastS = now;
+  }
+  if (mic.on && !$('p-set').hidden && now - lastM > 80) {
+    lastM = now;
+    $('micbar').style.width = Math.round(clamp((mic.db + 80) / 80) * 100) + '%';
+    $('micdb').textContent = Math.round(Math.max(mic.db, -80)) + ' dB';
+  }
+  if ($('dbg').open && now - lastD > 250) {
+    lastD = now;
+    document.querySelectorAll('#dbgRows .mt').forEach(r => {
+      const v = dbgV[r.dataset.k] || 0;
+      r.querySelector('i').style.width = Math.round(v * 100) + '%';
+      r.querySelector('output').textContent = Math.round(v * 100) + '%';
+    });
+  }
+  // câmera parou de responder (desconectou, travou): trata como rosto perdido em vez de congelar o avatar
+  if (running && face && lastResAt && now - lastResAt > 5000) { face = false; lostAt = lastResAt; }
+  if (!face && now - lostAt > 1500) { for (const k in T) T[k] = 0; detected = 'neutro'; }
+  // esconder: conta a partir da última vez que o rosto foi visto (detecção que oscila não esconde quem está na frente).
+  // voltar: só com 3 detecções seguidas, para um quadro isolado achado por engano não trazer o avatar de volta.
+  const faceOk = face && faceRun >= 3;
+  const wantHide = cfg.hideidle && running && !train.exp;
+  let avChanged = false;
+  if (avatarHidden) {
+    if (faceOk || !wantHide) { avatarHidden = false; avChanged = true; }
+  } else if (wantHide && lastSeen > 0 && now - lastSeen >= cfg.hideafter * 1000) {
+    avatarHidden = true; avChanged = true;
+  }
+  if (avChanged) { dirty = true; updateBadges(); }
+  let moved = false;
+  trainTick(now);
+  micUpdate(dt);
+  const kp = 1 - Math.exp(-dt / 45), km = 1 - Math.exp(-dt / 30);
+  for (const k of ['roll', 'yaw', 'pitch', 'x', 'y', 'brow', 'mouth']) {
+    const d = (k === 'mouth' ? mouthTarget() : T[k]) - S[k];
+    if (Math.abs(d) > 5e-4) { S[k] += d * (k === 'mouth' ? km : kp); moved = true; }
+  }
+  if (cfg.warp) wrStep(dt);   // mola do balanço, independente do desenho estar a 30 fps
+  S.blinkL = T.blinkL; S.blinkR = T.blinkR; S.expr = forced || detected;
+  const key = S.expr + T.eyeLvl + T.blinkL + T.blinkR;
+  if (key !== lastKey) { lastKey = key; moved = true; }
+  if (S.expr !== shown) { shown = S.expr; updateExprUI(); }
+  // desenha no máximo a 30 fps; o rastreio e a suavização continuam no ritmo do loop.
+  // needDraw guarda o movimento que chegou entre dois quadros: sem isso, uma piscada rápida podia ser perdida
+  // respiração: mantém o desenho vivo mesmo com o rosto parado (só com câmera, microfone ou Spout ativos)
+  if (cfg.warp && cfg.breath && +cfg.warpint > 0 && !avatarHidden && (running || mic.on || spOn)) moved = true;
+  if (moved || dirty) { if (spOn) spPending = true; needDraw = true; }
+  if (needDraw && (dirty || now - lastDraw >= 33)) {
+    needDraw = false; dirty = false; lastDraw = now;
+    if (!document.hidden) {   // minimizado com Spout: só o canvas do Spout importa
+      const t0 = performance.now();
+      draw();
+      drawMs += (performance.now() - t0 - drawMs) * 0.2;
+    }
+  }
+  if (spOn && ((spPending && now - lastSp >= 33) || now - lastSp >= 1000)) { lastSp = now; spPending = false; sendSpout(); }
+}
+// desenha na resolução real da tela (até 2×) para o avatar não ficar borrado em telas com escala
+function fitStage() {
+  const r = cv.parentElement.getBoundingClientRect();
+  const d = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.max(1, Math.round(r.width * d));
+  cv.height = Math.max(1, Math.round(r.height * d));
+  touch();
+}
+new ResizeObserver(fitStage).observe(cv.parentElement);
+addEventListener('resize', fitStage);
+// requestAnimationFrame para quando a janela é minimizada. Um Worker bate no mesmo ritmo e assume o desenho
+// (e, por consequência, o envio do Spout) e o rastreio enquanto o rAF estiver parado.
+function activeLoop() { return running || spOn || mic.on || !!train.exp; }
+function raf(t) {
+  lastRaf = performance.now();
+  requestAnimationFrame(raf);
+  if (activeLoop() || dirty) render(t);
+}
+function onTick() {
+  if (!activeLoop()) return;
+  const now = performance.now();
+  // visível: o rAF desenha. Escondido (ou rAF travado): o Worker assume.
+  if (document.hidden || now - lastRaf > 100) render(now);
+  trackTick();
+}
+let ticker = null, tickerTimer = null;
+function stopTicker() {
+  if (ticker) { try { ticker.terminate(); } catch (e) {} ticker = null; }
+  if (tickerTimer) { clearInterval(tickerTimer); tickerTimer = null; }
+}
+function startTicker() {
+  stopTicker();
+  try {
+    const url = URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},33)'], {type: 'text/javascript'}));
+    ticker = new Worker(url);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    ticker.onmessage = onTick;
+    ticker.onerror = () => { stopTicker(); tickerTimer = setInterval(onTick, 33); };
+  } catch (e) { tickerTimer = setInterval(onTick, 33); }
+}
+function ensureTicker() {
+  if (activeLoop()) { if (!ticker && !tickerTimer) startTicker(); }
+  else stopTicker();
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { dirty = true; lastDraw = 0; }
+});
+requestAnimationFrame(raf);
+
+/* ---------- microfone: abre a boca quando você fala ---------- */
+const mic = {on: false, level: 0, db: -100, stream: null, ac: null, an: null, buf: null, starting: false};
+function micMsg(t, bad) { const m = $('micMsg'); m.textContent = t; m.style.color = bad ? '#ff9a9a' : ''; }
+function micError(e) {
+  const n = e && e.name;
+  return n === 'NotAllowedError' ? 'Permissão do microfone negada. No Windows: Configurações > Privacidade > Microfone, e libere o acesso para apps da área de trabalho.'
+    : n === 'NotFoundError' ? 'Nenhum microfone encontrado.'
+    : n === 'NotReadableError' ? 'O microfone está em uso exclusivo por outro programa.'
+    : (e && e.message) || String(e);
+}
+async function micList() {
+  try {
+    const ds = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId !== 'communications');
+    const sel = $('micsel'); sel.textContent = '';
+    sel.add(new Option('Padrão', ''));
+    ds.forEach((d, i) => { if (d.deviceId !== 'default') sel.add(new Option(d.label || 'Microfone ' + (i + 1), d.deviceId)); });
+    sel.value = wantMic;
+    if (sel.value !== wantMic) { wantMic = ''; sel.value = ''; }
+  } catch (e) {}
+}
+async function micStop() {
+  mic.on = false; mic.level = 0; mic.db = -100;
+  if (mic.stream) mic.stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
+  const ac = mic.ac;
+  mic.stream = mic.ac = mic.an = mic.buf = null;
+  if (ac) { try { await ac.close(); } catch (e) {} }
+  $('micbar').style.width = '0'; $('micdb').textContent = '';
+  touch();
+  ensureTicker();
+}
+async function micStart() {
+  if (mic.on || mic.starting) return;
+  mic.starting = true;
+  micMsg('Abrindo microfone…');
+  try {
+    // sem controle automático de ganho: o nível reflete o volume real da sua voz
+    const base = {echoCancellation: false, noiseSuppression: true, autoGainControl: false};
+    let st;
+    try { st = await navigator.mediaDevices.getUserMedia({audio: wantMic ? {...base, deviceId: {exact: wantMic}} : base}); }
+    catch (e) { if (!wantMic || (e && e.name === 'NotAllowedError')) throw e; wantMic = ''; saveCfg(); st = await navigator.mediaDevices.getUserMedia({audio: base}); }
+    const ac = new AudioContext({latencyHint: 'interactive'});
+    if (ac.state === 'suspended') await ac.resume().catch(() => {});
+    const an = ac.createAnalyser();
+    an.fftSize = 1024; an.smoothingTimeConstant = 0;
+    ac.createMediaStreamSource(st).connect(an);   // não liga na saída: você não ouve a si mesmo
+    mic.stream = st; mic.ac = ac; mic.an = an; mic.buf = new Float32Array(an.fftSize); mic.on = true;
+    ensureTicker();
+    st.getAudioTracks()[0].onended = () => {
+      micStop(); cfg.mic = false; $('mic').checked = false; saveCfg();
+      micMsg('O microfone foi desconectado.', true);
+    };
+    await micList();
+    micMsg('Microfone ligado. Fale normalmente: a barra deve passar da marca verde. Se a boca abrir com o ruído de fundo, suba o limiar.');
+  } catch (e) {
+    await micStop();
+    cfg.mic = false; $('mic').checked = false; saveCfg();
+    micMsg(micError(e), true);
+  } finally { mic.starting = false; }
+}
+// lê o volume (RMS em dB) e converte em 0..1 acima do limiar
+function micUpdate(dt) {
+  if (!mic.on || !mic.an) return;
+  mic.an.getFloatTimeDomainData(mic.buf);
+  let sum = 0;
+  for (let i = 0; i < mic.buf.length; i++) sum += mic.buf[i] * mic.buf[i];
+  mic.db = 20 * Math.log10(Math.sqrt(sum / mic.buf.length) + 1e-7);
+  const raw = clamp((mic.db - cfg.micth) / (24 / cfg.micgain));
+  // abre rápido e fecha mais devagar: a boca não treme nas pausas entre as sílabas
+  mic.level += (raw - mic.level) * (1 - Math.exp(-dt / (raw > mic.level ? 25 : 90)));
+}
+function mouthTarget() {
+  if (!mic.on) return T.mouth;
+  if (cfg.micmode === 'mic') return mic.level;
+  return Math.max(running ? T.mouth : 0, mic.level);
+}
+if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', () => { micList(); refreshCams().catch(() => {}); });
+
+/* ---------- backup das imagens (zip sem compressão) ---------- */
+function download(name, b) { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0, cs = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), c = crc32(f.data), n = f.data.length;
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(12, 0x21, true);
+    h.setUint32(14, c, true); h.setUint32(18, n, true); h.setUint32(22, n, true); h.setUint16(26, nm.length, true);
+    parts.push(h.buffer, nm, f.data);
+    const d = new DataView(new ArrayBuffer(46));
+    d.setUint32(0, 0x02014b50, true); d.setUint16(4, 20, true); d.setUint16(6, 20, true); d.setUint16(8, 0x0800, true); d.setUint16(14, 0x21, true);
+    d.setUint32(16, c, true); d.setUint32(20, n, true); d.setUint32(24, n, true); d.setUint16(28, nm.length, true); d.setUint32(42, off, true);
+    cen.push(d.buffer, nm); off += 30 + nm.length + n; cs += 46 + nm.length;
+  }
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, e.buffer], {type: 'application/zip'});
+}
+function readZip(u) {   // lê só zips sem compressão, como os que o próprio app gera
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength), out = [], dec = new TextDecoder(); let p = 0;
+  while (p + 30 <= u.length && dv.getUint32(p, true) === 0x04034b50) {
+    const method = dv.getUint16(p + 8, true), size = dv.getUint32(p + 22, true), nl = dv.getUint16(p + 26, true), el = dv.getUint16(p + 28, true);
+    if (method !== 0) throw new Error('Backup não reconhecido. Use um arquivo gerado pelo próprio app.');
+    const name = dec.decode(u.subarray(p + 30, p + 30 + nl)), st = p + 30 + nl + el;
+    out.push({name, data: u.slice(st, st + size)}); p = st + size;
+  }
+  return out;
+}
+$('bkExp').onclick = async () => {
+  if (!list.length) { $('bkMsg').textContent = 'Não há imagens para exportar.'; return; }
+  const files = [], meta = {versao: 1, itens: {}, perfis: profiles};
+  for (const it of list) { files.push({name: 'imagens/' + it.name, data: new Uint8Array(await it.file.arrayBuffer())}); meta.itens[it.name] = {eyes: it.eyes, mouth: it.mouth, expr: it.expr}; }
+  files.push({name: 'marcacoes.json', data: new TextEncoder().encode(JSON.stringify(meta, null, 1))});
+  download('mini-vtuber-backup.zip', makeZip(files));
+  $('bkMsg').textContent = list.length + ' imagens exportadas com as marcações.';
+};
+$('bkImp').onclick = () => $('bkFile').click();
+$('bkFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const entries = readZip(new Uint8Array(await f.arrayBuffer()));
+    const m = entries.find(x => x.name === 'marcacoes.json'), meta = m ? JSON.parse(new TextDecoder().decode(m.data)) : {itens: {}};
+    const files = [], tags = {};
+    for (const x of entries) {
+      if (!x.name.startsWith('imagens/')) continue;
+      const name = x.name.slice(8); files.push(new File([x.data], name, {type: 'image/png'}));
+      tags[name] = meta.itens[name] || guess(name);
+    }
+    if (meta.perfis && typeof meta.perfis === 'object') { profiles = meta.perfis; saveProf(); renderTrain(); }
+    if (!files.length) throw new Error('Nenhuma imagem encontrada no backup.');
+    tab('imgs'); await addFiles(files, {tags, wizard: false});
+    $('bkMsg').textContent = files.length + ' imagens importadas.';
+  } catch (err) { $('bkMsg').textContent = 'Erro ao importar: ' + err.message; }
+};
+
+/* ---------- Spout (só no app Electron) ---------- */
+const sp = (typeof window !== 'undefined' && window.spout) || null;
+let spOn = false, spPending = false, lastSp = 0, spSize = 0, spCv = null, spCtx = null;
+if (sp && !IS_LINUX) $('spoutBox').hidden = false;
+else if (IS_LINUX) $('spoutLinux').hidden = false;
+function spoutOff(msg) {
+  if (spOn) { sp.disable(); spOn = false; }
+  cfg.spout = false; $('spout').checked = false; saveCfg();
+  if (msg) $('spoutMsg').textContent = msg;
+  updateBadges();
+  ensureTicker();
+}
+if (sp && sp.onStatus) sp.onStatus(st => {
+  if (!st) return;
+  if (st.state === 'error') spoutOff('Spout falhou: ' + st.error + ' (copie este texto se precisar pedir ajuda; ligue de novo para tentar outra vez).');
+  else if (st.state === 'ok') $('spoutMsg').textContent = 'Enviando "' + st.name + '" (' + st.w + ' × ' + st.h + (st.method ? ', via ' + st.method : '') + '). Na OBS: fonte "Spout2 Capture" e escolha "' + st.name + '".';
+});
+async function applySpout() {
+  if (IS_LINUX) { cfg.spout = false; if (spOn && sp) sp.disable(); spOn = false; return; }
+  if (!sp) return;
+  const msg = $('spoutMsg');
+  const n = +cfg.spoutsz;
+  // a janela de saída tem tamanho fixo: mudou o tamanho com o Spout ligado, recria do zero
+  if (spOn && spSize !== n) { sp.disable(); spOn = false; spCv = null; spCtx = null; }
+  if (cfg.spout && !spOn) {
+    const r = await sp.enable('Mini VTuber');
+    if (!r || !r.ok) { spoutOff('Spout indisponível: ' + ((r && r.error) || 'módulo não encontrado') + '. Veja o LEIA-ME.'); return; }
+    msg.textContent = 'Spout ligado, aguardando o primeiro quadro…';
+    spCv = document.createElement('canvas');
+    spCtx = spCv.getContext('2d', {willReadFrequently: true});
+    spOn = true; spPending = true; spSize = n;
+  } else if (!cfg.spout && spOn) { sp.disable(); spOn = false; }
+  updateBadges();
+  ensureTicker();
+}
+function sendSpout() {
+  const n = +cfg.spoutsz;
+  if (spCv.width !== n) spCv.width = spCv.height = n;
+  const t0 = performance.now();
+  const main = ctx; ctx = spCtx;
+  try { draw(n, n, false); } finally { ctx = main; }
+  const img = spCtx.getImageData(0, 0, n, n);   // RGBA com alpha normal: a janela de saída e a GPU cuidam do resto
+  sp.send(img.data.buffer, n, n);
+  spMs += (performance.now() - t0 - spMs) * 0.2;   // custo de desenhar + ler os pixels (o envio em si é assíncrono)
+}
+
+/* ---------- ensinar expressões: você faz a cara, o app aprende ---------- */
+const FKEY = {feliz: 'kf', triste: 'kt', bravo: 'kb', surpreso: 'ks', beijinho: 'kk', medo: 'km'};
+const FLOOR = 0.5, COUNT_MS = 3000, CAP_MS = 3000;
+let profiles = {}, fvNow = null;
+try { profiles = JSON.parse(localStorage.getItem('mvt-prof') || '{}'); } catch (e) {}
+const saveProf = () => { try { localStorage.setItem('mvt-prof', JSON.stringify(profiles)); } catch (e) {} };
+const train = {exp: null, phase: '', t0: 0, samples: [], queue: []};
+// dimensões que quase não mudaram na gravação ficam "soltas"; as que mudaram precisam bater com o que você fez
+// na piscadinha os dois olhos contam sempre (um fechado e o outro aberto); nas demais, olho e sobrancelha só pesam se mudaram
+const sdEff = (P, i, wink) => Math.max(P.sd[i], FLOOR, Math.abs(P.mu[i]) < 0.5 && !(wink && i >= 4) ? 1 : 0);
+function profDist(P, v, wink) { let t = 0; for (let i = 0; i < v.length; i++) { const z = (v[i] - P.mu[i]) / sdEff(P, i, wink); t += z * z; } return Math.sqrt(t / v.length); }
+function profScore(e, v, tol) {
+  const P = profiles[e]; if (!P) return 0;
+  const wink = e === 'piscadinha';
+  let d = profDist(P, v, wink);
+  if (wink) { const w = v.slice(); w[4] = v[5]; w[5] = v[4]; d = Math.min(d, profDist(P, w, true)); }   // vale para os dois olhos
+  return clamp(Math.exp(-0.5 * (d / tol) * (d / tol)));
+}
+function trainMsg(t, bad) { const m = $('trainMsg'); m.textContent = t; m.style.color = bad ? '#ffc857' : ''; }
+function trainStart(e, queue) {
+  if (train.exp) return;
+  if (!running || !N) { trainMsg('Ligue a câmera e espere o rosto ser calibrado (rosto relaxado) antes de gravar.', true); return; }
+  train.exp = e; train.queue = queue || []; train.phase = 'count'; train.t0 = performance.now(); train.samples = [];
+  $('trainOv').hidden = false; $('trainOvName').textContent = e.toUpperCase();
+  trainMsg('Prepare a expressão "' + e + '"…');
+  ensureTicker();
+}
+function trainCancel(msg) {
+  train.exp = null; train.phase = ''; train.queue = []; train.samples = [];
+  $('trainOv').hidden = true; $('trainBar').style.width = '0';
+  if (msg) trainMsg(msg, true);
+  ensureTicker();
+}
+function trainTick(now) {
+  if (!train.exp) return;
+  const el = now - train.t0;
+  if (train.phase === 'count') {
+    $('trainOvNum').textContent = el < COUNT_MS ? String(Math.ceil((COUNT_MS - el) / 1000)) : '';
+    if (el >= COUNT_MS) { train.phase = 'capture'; train.t0 = now; train.samples = []; $('trainOvNum').textContent = 'Gravando…'; trainMsg('Gravando "' + train.exp + '"… mantenha a expressão.'); }
+  } else if (train.phase === 'capture') {
+    $('trainBar').style.width = Math.min(100, el / CAP_MS * 100) + '%';
+    if (el >= CAP_MS) trainFinish();
+  }
+}
+function trainFinish() {
+  const e = train.exp, smp = train.samples, queue = train.queue;
+  train.exp = null; train.phase = ''; train.queue = [];
+  $('trainOv').hidden = true; $('trainBar').style.width = '0';
+  ensureTicker();
+  if (smp.length < 8) { trainMsg('Poucos quadros gravados (' + smp.length + '). O rosto sumiu ou o rastreio está lento. Tente de novo.', true); return; }
+  const dim = smp[0].length, mu = [], sd = [];
+  for (let i = 0; i < dim; i++) {
+    const v = smp.map(x => x[i]), m = v.reduce((a, b) => a + b, 0) / v.length;
+    mu.push(+m.toFixed(3)); sd.push(+Math.sqrt(v.reduce((a, b) => a + (b - m) * (b - m), 0) / v.length).toFixed(3));
+  }
+  const mag = Math.sqrt(mu.reduce((a, b) => a + b * b, 0) / dim);
+  profiles[e] = {mu, sd}; saveProf(); renderTrain();
+  const warn = [];
+  if (mag < 0.6) warn.push('ficou muito parecida com o rosto neutro: exagere mais a expressão');
+  for (const o of EXPR) if (o !== e && profiles[o] && profDist(profiles[o], mu, o === 'piscadinha') < 1.2) warn.push('parece muito com "' + o + '": diferencie mais as duas');
+  trainMsg('"' + e + '" gravada' + (warn.length ? ', mas ' + warn.join('; ') + '.' : '. Teste fazendo a expressão: a barra dela em Diagnóstico deve passar da linha verde.'), warn.length > 0);
+  if (queue.length) setTimeout(() => trainStart(queue[0], queue.slice(1)), 1500);
+}
+function renderTrain() {
+  const box = $('trainRows'); box.textContent = '';
+  for (const e of EXPR) {
+    const r = document.createElement('div'); r.className = 'tr';
+    const l = document.createElement('span'); l.textContent = e;
+    const bd = document.createElement('small'); bd.className = 'badge' + (profiles[e] ? ' on' : ''); bd.textContent = profiles[e] ? 'treinada' : 'padrão';
+    const g = document.createElement('button'); g.className = 'btn'; g.textContent = profiles[e] ? 'Regravar' : 'Gravar'; g.onclick = () => trainStart(e);
+    const c = document.createElement('button'); c.className = 'btn'; c.textContent = '×'; c.title = 'Voltar ao padrão'; c.setAttribute('aria-label', 'Voltar ' + e + ' ao padrão'); c.disabled = !profiles[e];
+    c.onclick = () => { delete profiles[e]; saveProf(); renderTrain(); };
+    r.append(l, bd, g, c); box.appendChild(r);
+  }
+}
+$('trainAll').onclick = () => trainStart(EXPR[0], EXPR.slice(1));
+$('trainClear').onclick = () => {
+  if (!Object.keys(profiles).length) { trainMsg('Nenhum treino para apagar.'); return; }
+  if (!confirm('Apagar todos os treinos de expressão e voltar ao reconhecimento padrão?')) return;
+  profiles = {}; saveProf(); renderTrain(); trainMsg('Treinos apagados: voltou ao reconhecimento padrão.');
+};
+$('trainCancel').onclick = () => trainCancel('Gravação cancelada.');
+renderTrain();
+
+/* ---------- controles ---------- */
+function tab(n) { for (const t of ['live', 'imgs', 'set']) { const on = t === n; $('t-' + t).setAttribute('aria-selected', on); $('p-' + t).hidden = !on; } }
+['live', 'imgs', 'set'].forEach(t => $('t-' + t).onclick = () => tab(t));
+for (const e of ['auto', ...EXPR]) {
+  const b = document.createElement('button'); b.className = 'chip'; b.dataset.e = e; b.textContent = e === 'auto' ? 'Automático' : e;
+  b.onclick = () => setForced(e === 'auto' ? null : (forced === e ? null : e));
+  $('exprChips').appendChild(b);
+}
+document.querySelectorAll('.swatch').forEach(b => b.onclick = () => { $('bg').value = b.dataset.v; $('bg').dispatchEvent(new Event('input')); });
+for (const [k, lab, tick] of [['feliz', 'feliz', 0.6], ['triste', 'triste', 0.6], ['bravo', 'bravo', 0.6], ['surpreso', 'surpreso', 0.6], ['beijinho', 'beijinho', 0.6], ['medo', 'medo', 0.6],
+  ['piscadinha', 'piscadinha', 1], ['boca', 'boca', 0], ['voz', 'voz', 0], ['olhoD', 'olho dir.', 0.4], ['olhoE', 'olho esq.', 0.4]]) {
+  const r = document.createElement('div'); r.className = 'mt'; r.dataset.k = k;
+  const l = document.createElement('span'); l.textContent = lab;
+  const b = document.createElement('div'); b.className = 'b'; b.appendChild(document.createElement('i'));
+  if (tick) { const u = document.createElement('u'); u.style.left = (tick * 100 - 1) + '%'; b.appendChild(u); }
+  r.append(l, b, document.createElement('output')); $('dbgRows').appendChild(r);
+}
+if (typeof window !== 'undefined' && window.desktop) window.desktop.onShortcut(n => {
+  if (n === 'panel') document.body.classList.toggle('hide');
+  else if (n === 'release') setForced(null);
+  else if (n.startsWith('expr')) { const x = EXPR[+n.slice(4) - 1]; setForced(forced === x ? null : x); }
+});
+$('openConv').onclick = () => window.desktop && window.desktop.openConverter ? window.desktop.openConverter() : window.open('conversor.html', '_blank');
+if (window.desktop && window.desktop.onImages) window.desktop.onImages(files => {
+  tab('imgs');
+  addFiles(files.map(f => new File([f.data], f.name, {type: 'image/png'})), {wizard: false});
+});
+$('start').onclick = () => running ? stop() : start();
+$('calib').onclick = startCalib;
+$('eco').onclick = () => {
+  const set = (id, v) => {
+    const e = $(id), cur = e.type === 'checkbox' ? e.checked : e.value;
+    if (String(cur) === String(v)) return;   // já está assim: não refaz trabalho à toa
+    if (e.type === 'checkbox') e.checked = v; else e.value = v;
+    e.dispatchEvent(new Event('input'));
+  };
+  set('imax', '768'); set('spoutsz', '512'); set('fps', '12'); set('showcam', false); set('move', '0.7'); set('warpq', '12');
+  setStatus('Modo econômico aplicado: 768 px, Spout 512, 12 FPS, malha leve e prévia escondida.', 'ok', 4000);
+};
+$('resetCfg').onclick = () => {
+  if (!confirm('Restaurar os ajustes padrão? Imagens e treinos não são apagados.')) return;
+  for (const id of IDS) {
+    const e = $(id), v = DEF[id];
+    const cur = e.type === 'checkbox' ? e.checked : e.value;
+    if (String(cur) === String(v)) continue;
+    if (e.type === 'checkbox') e.checked = v; else e.value = v;
+    e.dispatchEvent(new Event('input'));
+  }
+  setStatus('Ajustes restaurados ao padrão.', 'ok', 3000);
+};
+$('hidePanel').onclick = () => document.body.classList.add('hide');
+addEventListener('keydown', e => {
+  if (train.exp && e.key === 'Escape') { trainCancel('Gravação cancelada.'); return; }
+  if (!$('wizard').hidden) {
+    if (e.key === 'ArrowRight') $('wnext').click();
+    else if (e.key === 'ArrowLeft' && wi > 0) wShow(wi - 1);
+    else if (e.key === 'Escape') wClose();
+    return;
+  }
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (/INPUT|SELECT/.test(document.activeElement.tagName) && document.activeElement.type !== 'checkbox') return;
+  const key = e.key.toLowerCase();
+  if (key === 'h') document.body.classList.toggle('hide');
+  else if (key === '0') setForced(null);
+  else if (key >= '1' && key <= '7') { const x = EXPR[+key - 1]; setForced(forced === x ? null : x); }
+});
+
+(async function init() {
+  try {
+    db = await new Promise((res, rej) => {
+      const r = indexedDB.open('mvt', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('imgs', {keyPath: 'name'});
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+    const recs = (await idb('readonly', s => s.getAll())) || [];
+    list.push(...(await mapLimit(recs, 2, r => build(r).catch(() => null))).filter(Boolean));
+    sortList(); renderList(); touch();
+  } catch (e) { db = null; }
+  if (!db) $('imgNote').hidden = false;
+  applySpout();
+  if (cfg.mic) micStart(); else micList();
+  if (cfg.auto) start();
+})();
+</script>
+</body>
+</html>
