@@ -49,6 +49,8 @@ Os arquivos prontos ficam na aba **[Releases](https://github.com/nieloncardoso/m
 | Linux | `MiniVTuber-1.7.0-linux.AppImage` | `chmod +x` e execute |
 | Linux | `MiniVTuber-1.7.0-linux.deb` | `sudo apt install ./MiniVTuber-1.7.0-linux.deb` |
 
+> **Linux pendente de teste:** os pacotes AppImage e `.deb` da 1.7.0 foram gerados pelo GitHub Actions, mas ainda não foram testados numa máquina Linux real (X11 e Wayland). O Windows 1.7.0 foi testado. Se o Linux der algum problema, abra uma [issue](https://github.com/nieloncardoso/mini-vtuber/issues).
+
 > Se a Release ainda não estiver publicada, use a seção **Gerar os executáveis** abaixo.
 
 ## Começar rápido
