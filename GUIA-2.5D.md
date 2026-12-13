@@ -45,7 +45,7 @@ Se um dia você quiser olhos que fecham de verdade e boca articulada, veja o `GU
 - **Todas as camadas no mesmo tamanho de tela e alinhadas com a base.** Se o chapéu está na posição certa sobre a cabeça na base, ele deve estar na mesma posição no PNG da camada.
 - Fundo transparente em todas.
 
-> Regra de ouro: a camada é desenhada por cima da imagem base, ocupando o mesmo espaço. Se você exportar o chapéu recortado no tamanho dele, ele vai aparecer no lugar errado. Exporte sempre a **tela inteira**, com o chapéu na posição final e o resto transparente.
+> Regra de ouro: a camada ocupa o mesmo espaço da imagem base, na frente ou atrás dela. Se você exportar o chapéu recortado no tamanho dele, ele vai aparecer no lugar errado. Exporte sempre a **tela inteira**, com o chapéu na posição final e o resto transparente.
 
 ---
 
@@ -107,25 +107,32 @@ Antes de exportar, diminua a opacidade da camada e confira se ela “cai” exat
    - **Expressão:** neutro, feliz, etc. (ou “qualquer”).
 5. Para uma camada (chapéu, óculos, cabelo):
    - role até **Camada** e marque **Usar como camada (acessório)**;
+   - escolha **Desenhar atrás do avatar** para cauda, asas ou cabelo comprido que fica atrás do corpo. Sem marcar, ela fica na frente;
    - ajuste a **Profundidade** (o app sugere um valor pelo nome do arquivo, mas você pode mudar);
+   - ajuste a **Escala** se o PNG foi exportado um pouco maior ou menor;
+   - use o **Balanço** para o cabelo/braço balançar com mola quando você mexe a cabeça. Óculos e chapéu ficam melhores com pouco ou nenhum balanço;
+   - clique em **Definir pivô no desenho** e depois no ponto que deve ficar fixo (raiz do cabelo, ombro, base da cauda). É em volta dele que a peça gira;
    - escolha a **Expressão** em que ela aparece. `qualquer` mostra sempre; `neutro` só no rosto neutro; `feliz` só na expressão feliz.
 6. Clique em **Concluir**.
 
 ### Ordem das camadas
 
-As camadas são desenhadas por cima do avatar, da menor profundidade para a maior. Exemplo:
+O app desenha primeiro as camadas marcadas como **atrás**, depois o avatar e por último as camadas da **frente**. Dentro de cada grupo, vale a profundidade: menor primeiro, maior por último.
 
-| Camada | Profundidade sugerida | Efeito |
-|---|---|---|
-| Roupa / corpo | 0,5–0,7 | quase parada, acompanha pouco a cabeça |
-| Cabelo de trás | 0,9–1,1 | acompanha o corpo |
-| Cabelo da frente / franja | 1,2–1,4 | balança um pouco mais |
-| Óculos | 1,6–1,9 | bem na frente, parallax forte |
-| Chapéu / tiara | 1,8–2,0 | o mais na frente |
+| Camada | Atrás? | Profundidade sugerida | Efeito |
+|---|---|---|---|
+| Cauda / asas / cabelo comprido | Sim | 0,5–1,0 | aparece atrás do corpo |
+| Roupa / corpo | Não | 0,5–0,7 | quase parada, acompanha pouco a cabeça |
+| Cabelo de trás | Sim | 0,8–1,0 | acompanha o corpo |
+| Cabelo da frente / franja | Não | 1,1–1,3 | balança um pouco mais |
+| Óculos | Não | 1,0–1,3 | colado ao rosto; acima disso ganha parallax forte |
+| Chapéu / tiara | Não | 1,0–1,4 | colado à cabeça; acima disso pode descolar |
 
-Profundidade **0** deixa a camada praticamente presa à base. **2** dá o maior parallax. Se ficar exagerado, diminua.
+Profundidade **0** deixa a camada praticamente presa à base. **2** dá o maior parallax. Se ficar exagerado, diminua. O app sugere valores perto de 1,0 justamente para a peça não descolar da cabeça.
 
-> A camada não é deformada pela malha como a base; ela recebe o movimento de parallax, rotação e profundidade. Para acessórios, é o suficiente e evita distorção.
+> Para uma camada **atrás** aparecer, o PNG do avatar precisa ser transparente na área em volta do corpo. Se a base for um retângulo opaco, a camada de trás fica escondida.
+
+> A camada não é deformada pela malha como a base; ela recebe o movimento de parallax, rotação e profundidade, e pode girar em volta do pivô com a mola. Para acessórios, é o suficiente e evita distorção.
 
 ---
 
@@ -173,7 +180,8 @@ O botão **Guia do 2.5D** abre este arquivo no GitHub.
 - A imagem escolhida pela expressão/olhos/boca é texturizada uma vez e desenhada com uma malha de 12×12, 20×20 ou 28×28 vértices.
 - O topo da imagem se move mais que a base: é o que dá a sensação de pescoço/tronco.
 - A respiração altera a escala vertical de leve; a mola usa a velocidade da cabeça para balançar o topo com atraso.
-- As camadas são desenhadas depois, com o parallax multiplicado pela profundidade.
+- As camadas de trás são desenhadas antes da base; as da frente, depois. Cada uma tem parallax multiplicado pela profundidade.
+- A mola da camada usa a velocidade da cabeça para girar a peça em volta do pivô, com atraso. O balanço volta sozinho quando você para de mexer.
 - O app só redesenha quando algo muda (rosto, expressão, piscada, respiração, animação ou camada). Avatar parado quase não gasta CPU.
 - O desenho da prévia custa 0,1–0,3 ms por quadro. O custo maior é o rastreio e o Spout.
 
@@ -255,6 +263,8 @@ No Linux não existe Spout; o caminho é captura de janela + chroma key. O 2.5D 
 - [ ] Camadas no mesmo tamanho e alinhadas.
 - [ ] Imagens entre 768 e 1024 px.
 - [ ] Camadas marcadas como **Camada** com profundidade 0,5–2,0.
+- [ ] Camadas de trás marcadas com **Desenhar atrás do avatar** e base com transparência.
+- [ ] Pivô definido nas peças que balançam (raiz do cabelo, ombro, base da cauda).
 - [ ] **Dar vida ao avatar** ligado.
 - [ ] Intensidade 1,0–1,2; mola 0,3–0,6 (só cabeça).
 - [ ] **Testar movimento** passou sem estranheza.

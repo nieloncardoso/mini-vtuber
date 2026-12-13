@@ -49,6 +49,9 @@ input[type=color]{width:40px;height:28px;border:1px solid var(--line);border-rad
 .tile .im{border-radius:8px;display:flex;justify-content:center;background:repeating-conic-gradient(#262a45 0 25%,#1d2038 0 50%) 0 0/12px 12px}
 .tile canvas{max-width:100%;height:auto;max-height:190px}
 .tile span{display:block;font-size:11.5px;color:var(--mute);margin-top:5px;word-break:break-all}
+.pv{display:flex;align-items:center;justify-content:center;min-height:230px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:repeating-conic-gradient(#262a45 0 25%,#1d2038 0 50%) 0 0/16px 16px}
+.pv canvas{max-width:100%;max-height:320px}
+.pve{color:var(--mute);font-size:12.5px;text-align:center;padding:20px}
 </style>
 </head>
 <body>
@@ -72,8 +75,19 @@ input[type=color]{width:40px;height:28px;border:1px solid var(--line);border-rad
       <button class="chip" data-r="m" aria-pressed="false">Boca</button>
       <button class="btn" id="mirror" title="Cria o outro olho espelhando pelo centro da boca">Espelhar olho pela boca</button>
       <button class="btn" id="pick" title="Clique na imagem para escolher a cor da pele">Pegar cor da pele</button>
+      <button class="btn" id="clearMarks" title="Apaga as três marcações">Limpar marcações</button>
     </div>
-    <p class="hint" id="tip">Escolha o que marcar e arraste um retângulo sobre a imagem. Envolva o olho inteiro, com cílios e um pouco de folga. Na boca, envolva só a linha da boca.</p>
+    <p class="hint" id="tip">Escolha o que marcar e arraste um retângulo sobre a imagem. Envolva o olho inteiro, com cílios e um pouco de folga. Na boca, envolva só a linha da boca. Clique com o botão direito para apagar só a marcação atual.</p>
+    <h3>Prévia</h3>
+    <div class="pv" id="pvBox">
+      <canvas id="pv" width="260" height="300" hidden aria-label="Prévia animada do avatar"></canvas>
+      <div class="pve" id="pvEmpty">Marque pelo menos um olho e a boca para ver a prévia piscando e falando.</div>
+    </div>
+    <div class="tools">
+      <button class="chip" id="pvBlink" aria-pressed="true">Piscar</button>
+      <button class="chip" id="pvTalk" aria-pressed="true">Falar</button>
+      <span class="hint" style="margin:0">A prévia mostra as mesmas imagens geradas abaixo, em sequência.</span>
+    </div>
     <h3>Resultado</h3>
     <div class="res" id="res"></div>
     <p class="hint" id="reshint">Marque pelo menos um olho e a boca para ver as imagens geradas.</p>
@@ -300,13 +314,76 @@ const fileName = (e, m) => slug() + '_' + EN[e] + '_' + MN[m] + '.png';
 
 let gt = 0;
 function gen() { clearTimeout(gt); gt = setTimeout(doGen, 140); }
+const pvCache = new Map();
+const pvCv = $('pv'), pvCx = pvCv.getContext('2d');
+let pvOn = false, pvBlink = true, pvTalk = true, pvRaf = 0, pvT0 = 0, pvLast = 0;
+function pvStop() { pvOn = false; if (pvRaf) cancelAnimationFrame(pvRaf); pvRaf = 0; }
+function pvKey(e, m) {
+  if (pvCache.has(e + '|' + m)) return e + '|' + m;
+  if (pvCache.has('aberto|' + m)) return 'aberto|' + m;
+  if (pvCache.has(e + '|fechada')) return e + '|fechada';
+  return 'aberto|fechada';
+}
+function pvDraw(now) {
+  if (!pvCache.size) return;
+  const t = now - pvT0;
+  let e = 'aberto', m = 'fechada';
+  if (pvBlink) {
+    const b = t % 3400;
+    e = b < 70 ? 'meio' : b < 190 ? 'fechado' : b < 260 ? 'meio' : 'aberto';
+  }
+  if (pvTalk) {
+    const q = t % 520;
+    m = q < 140 ? 'aberta' : q < 230 ? 'meia' : q < 300 ? 'aberta' : 'fechada';
+  }
+  pvCx.clearRect(0, 0, pvCv.width, pvCv.height);
+  pvCx.drawImage(pvCache.get(pvKey(e, m)), 0, 0, pvCv.width, pvCv.height);
+}
+function pvLoop(now) {
+  if (!pvOn) return;
+  if (now - pvLast >= 33) { pvLast = now; pvDraw(now); }   // ~30 fps, suficiente para a prévia
+  pvRaf = requestAnimationFrame(pvLoop);
+}
+function pvKick() {
+  if (!pvCache.size) return;
+  if (pvRaf) cancelAnimationFrame(pvRaf);
+  pvRaf = 0; pvT0 = pvLast = performance.now();
+  pvDraw(pvT0);
+  if (pvBlink || pvTalk) pvRaf = requestAnimationFrame(pvLoop);
+}
+function pvStart() {
+  if (!base || !pvCache.size) return;
+  pvStop();
+  const k = Math.min(330 / base.width, 340 / base.height, 1);
+  pvCv.width = Math.max(1, Math.round(base.width * k));
+  pvCv.height = Math.max(1, Math.round(base.height * k));
+  pvCv.hidden = false; $('pvEmpty').hidden = true;
+  pvOn = true; pvKick();
+}
+$('pvBlink').onclick = () => { pvBlink = !pvBlink; $('pvBlink').setAttribute('aria-pressed', String(pvBlink)); pvKick(); };
+$('pvTalk').onclick = () => { pvTalk = !pvTalk; $('pvTalk').setAttribute('aria-pressed', String(pvTalk)); pvKick(); };
+$('clearMarks').onclick = () => {
+  for (const k in R) R[k] = null;
+  cur = 'e1'; picking = false; updateChips(); redraw(); gen();
+};
+cv.addEventListener('contextmenu', e => {
+  e.preventDefault(); if (!base) return;
+  R[cur] = null; updateChips(); redraw(); gen();
+});
 function doGen() {
   const box = $('res'); box.textContent = '';
+  pvCache.clear(); pvStop(); pvCv.hidden = true; $('pvEmpty').hidden = false;
   const ok = base && (R.e1 || R.e2) && R.m;
   $('reshint').hidden = !!ok; $('zip').disabled = !ok; $('send').disabled = !ok;
   if (!ok) return;
   for (const [e, m] of combos()) {
-    const c = render(e, m), k = 220 / Math.max(c.width, c.height);
+    const c = render(e, m);
+    const pk = Math.min(420 / c.width, 520 / c.height, 1);
+    const pc = document.createElement('canvas');
+    pc.width = Math.max(1, Math.round(c.width * pk)); pc.height = Math.max(1, Math.round(c.height * pk));
+    pc.getContext('2d').drawImage(c, 0, 0, pc.width, pc.height);
+    pvCache.set(e + '|' + m, pc);
+    const k = 220 / Math.max(c.width, c.height);
     const t = document.createElement('canvas'); t.width = Math.round(c.width * k); t.height = Math.round(c.height * k);
     t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
     const tile = document.createElement('button'); tile.className = 'tile'; tile.title = 'Baixar ' + fileName(e, m);
@@ -316,6 +393,7 @@ function doGen() {
     tile.onclick = async () => save(fileName(e, m), await blob(render(e, m)));
     box.appendChild(tile);
   }
+  pvStart();
 }
 document.querySelectorAll('aside input, aside select').forEach(el => el.addEventListener('input', () => {
   if (el.type === 'range') { const o = el.parentElement.querySelector('output'); if (o) o.textContent = el.value + '%'; }

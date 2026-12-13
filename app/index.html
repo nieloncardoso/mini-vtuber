@@ -179,11 +179,20 @@ summary{cursor:pointer}
 #hud[data-k=work] .dot{animation:p .8s steps(2,end) infinite}
 #hudtxt{font:700 12px/1 Consolas,"Courier New",monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--text);text-shadow:1px 1px 0 #000}
 #wizard{position:fixed;inset:0;background:rgba(8,9,16,.88);display:flex;align-items:center;justify-content:center;z-index:10;padding:12px}
-.wcard{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;width:min(96vw,860px);max-height:96vh;overflow:auto;display:grid;grid-template-columns:1.1fr 1fr;gap:18px}
-@media(max-width:720px){.wcard{grid-template-columns:1fr}}
-.pic{border-radius:14px;min-height:260px;max-height:70vh;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.wcard{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;width:min(96vw,860px);max-height:96vh;overflow:hidden;display:grid;grid-template-columns:1.1fr 1fr;gap:18px}
+@media(max-width:720px){.wcard{grid-template-columns:1fr;overflow:auto}}
+.pic{border-radius:14px;min-height:260px;max-height:70vh;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
 .pic img{max-width:100%;max-height:70vh}
-.wside{display:flex;flex-direction:column;min-width:0}
+.pic img.picking{cursor:crosshair;outline:2px dashed var(--mint);outline-offset:-2px}
+#wpivot{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;pointer-events:none;z-index:2;border:2px solid var(--mint);box-shadow:0 0 0 2px #05060b}
+#wpivot:before,#wpivot:after{content:"";position:absolute;background:var(--mint)}
+#wpivot:before{left:6px;top:-5px;width:2px;height:24px}
+#wpivot:after{top:6px;left:-5px;height:2px;width:24px}
+#wlayerOpts{padding-top:2px}
+#wlayerOpts .btn{width:100%;margin-top:6px}
+#wlayerOpts .btn[aria-pressed=true]{border-color:var(--mint);color:var(--mint);background:#10231d}
+.wside{display:flex;flex-direction:column;min-width:0;min-height:0;max-height:calc(96vh - 34px);overflow:auto;padding-right:4px}
+@media(max-width:720px){.wside{max-height:none;overflow:visible;padding-right:0}}
 .wtop{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .wtop b{font:600 17px var(--display)}
 .bar{height:4px;background:var(--ink);border-radius:9px;margin:10px 0 6px;overflow:hidden}
@@ -191,7 +200,8 @@ summary{cursor:pointer}
 #wname{color:var(--mute);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .grp{margin-top:14px}
 .grp h3{font:600 13px var(--display);color:var(--mute);margin:0 0 6px}
-.nav{display:flex;gap:8px;margin-top:auto;padding-top:18px}
+.nav{display:flex;gap:8px;margin-top:auto;padding-top:18px;position:sticky;bottom:-2px;background:var(--panel);z-index:1}
+@media(max-width:720px){.nav{position:static}}
 .nav .btn{flex:1;width:auto;font-size:11px;padding:10px 6px;letter-spacing:.02em}
 @media(max-width:760px){aside{width:300px}}
 #trainOv{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;background:rgba(16,17,28,.5);text-align:center}
@@ -400,7 +410,7 @@ summary{cursor:pointer}
 <main><canvas id="stage"></canvas><div id="trainOv" hidden><small>Faça a expressão</small><b id="trainOvName"></b><span id="trainOvNum"></span><button class="btn" id="trainCancel">Cancelar</button></div><div id="hud"><div class="hudIn"><svg class="pixface" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="#a99bff" d="M2 0h4v1H2zM1 1h6v1H1zM0 2h8v4H0zM1 6h6v1H1zM2 7h4v1H2z"/><path fill="#0c0d16" d="M2 2h1v2H2zM5 2h1v2H5zM3 5h2v1H3z"/></svg><span class="dot"></span><span id="hudtxt">Aguardando.</span></div></div></main>
 <div id="wizard" hidden role="dialog" aria-modal="true" aria-label="Classificar imagens">
   <div class="wcard">
-    <div class="pic"><img id="wimg" alt="Imagem a classificar"></div>
+    <div class="pic"><img id="wimg" alt="Imagem a classificar"><div id="wpivot" hidden></div></div>
     <div class="wside">
       <div class="wtop"><b id="wprog"></b><button class="btn" id="wclose">Fechar</button></div>
       <div class="bar"><i id="wbar"></i></div>
@@ -409,8 +419,16 @@ summary{cursor:pointer}
       <div class="grp" id="wlayerBox">
         <h3>Camada</h3>
         <label class="sw"><span>Usar como camada (acessório)</span><input type="checkbox" id="wlayer"><i></i></label>
-        <label class="field"><span>Profundidade</span><input type="range" id="wdepth" min="0" max="2" step="0.1" value="1"><output id="wdepth-v">1.0×</output></label>
-        <p class="hint">A camada é desenhada por cima do avatar, com parallax próprio. Use um PNG do mesmo tamanho e alinhado ao avatar (cabelo, chapéu, óculos).</p>
+        <div id="wlayerOpts" hidden>
+          <label class="sw"><span>Desenhar atrás do avatar</span><input type="checkbox" id="wback"><i></i></label>
+          <label class="field"><span>Profundidade</span><input type="range" id="wdepth" min="0" max="2" step="0.1" value="1"><output id="wdepth-v">1.0×</output></label>
+          <label class="field"><span>Escala</span><input type="range" id="wscale" min="0.5" max="1.5" step="0.05" value="1"><output id="wscale-v">1.00×</output></label>
+          <label class="field"><span>Balanço</span><input type="range" id="wsway" min="0" max="2" step="0.1" value="0"><output id="wsway-v">0.0</output></label>
+          <button class="btn" id="wpivotBtn" aria-pressed="false">Definir pivô no desenho</button>
+          <p class="hint" id="wpivotMsg">Pivô no centro. Use o pivô no ponto que deve ficar fixo: raiz do cabelo, ombro, base da cauda.</p>
+        </div>
+        <p class="hint">Frente: por cima do avatar. Atrás: atrás dele, para cauda, asas e cabelo comprido. O PNG precisa ter o mesmo tamanho e alinhamento do avatar.</p>
+        <p class="hint">Peças coladas na cabeça (chapéu, óculos) ficam melhores com profundidade perto de 1,0. Acima de 1,5 o parallax aumenta e a peça pode descolar.</p>
       </div>
       <div class="nav"><button class="btn" id="wprev">← Anterior</button><button class="btn" id="wsame">Igual à anterior</button><button class="btn primary" id="wnext">Próxima →</button></div>
     </div>
@@ -506,7 +524,19 @@ const idbStore = (store, mode, fn) => new Promise((res, rej) => {
 });
 const idb = (mode, fn) => idbStore('imgs', mode, fn);
 const idbProf = (mode, fn) => idbStore('profiles', mode, fn);
-const save = it => idb('readwrite', s => s.put({name: it.name, file: it.file, eyes: it.eyes, mouth: it.mouth, expr: it.expr, layer: !!it.layer, depth: it.depth == null ? 1 : it.depth})).catch(() => {});
+// campos das peças: frente/atrás, pivô, escala e balanço com mola
+function layerInfo(src) {
+  const p = src && src.pivot;
+  return {
+    layer: !!(src && src.layer),
+    depth: src && src.depth != null ? clamp(+src.depth || 0, 0, 2) : 1,
+    back: !!(src && src.back),
+    pivot: p && isFinite(+p.x) && isFinite(+p.y) ? {x: clamp(+p.x, 0, 1), y: clamp(+p.y, 0, 1)} : {x: .5, y: .5},
+    scale: src && src.scale != null ? clamp(+src.scale || 1, .5, 1.5) : 1,
+    sway: src && src.sway != null ? clamp(+src.sway || 0, 0, 2) : 0
+  };
+}
+const save = it => idb('readwrite', s => s.put({name: it.name, file: it.file, eyes: it.eyes, mouth: it.mouth, expr: it.expr, ...layerInfo(it)})).catch(() => {});
 const MIMES = {png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', apng: 'image/apng', avif: 'image/avif'};
 const mimeOfName = n => MIMES[String(n).split('.').pop().toLowerCase()] || 'image/png';
 // APNG tem o bloco "acTL" antes dos dados: evita abrir o decodificador para PNG comum
@@ -610,7 +640,7 @@ async function build(rec) {
   const c = document.createElement('canvas'); c.width = c.height = 112;
   const s = Math.min(112 / bmp.width, 112 / bmp.height);
   c.getContext('2d').drawImage(bmp, (112 - bmp.width * s) / 2, (112 - bmp.height * s) / 2, bmp.width * s, bmp.height * s);
-  return {...rec, url, bmp, anim, layer: !!rec.layer, depth: rec.depth == null ? 1 : +rec.depth, thumb: c.toDataURL()};
+  return {...rec, url, bmp, anim, ...layerInfo(rec), thumb: c.toDataURL()};
 }
 const sortList = () => list.sort((a, b) => a.name.localeCompare(b.name, 'pt', {numeric: true}));
 let reprocessing = false, reprocessAgain = false;
@@ -620,7 +650,7 @@ async function reprocess() {
   try {
     for (const it of list) {
       const n = await build(it).catch(() => null);
-      if (n) { freePixels(it); it.bmp = n.bmp; it.anim = n.anim; it.thumb = n.thumb; it.layer = n.layer; it.depth = n.depth; }
+      if (n) { freePixels(it); it.bmp = n.bmp; it.anim = n.anim; it.thumb = n.thumb; it.layer = n.layer; it.depth = n.depth; it.back = n.back; it.pivot = n.pivot; it.scale = n.scale; it.sway = n.sway; }
     }
     renderList(); touch();
   } finally {
@@ -677,7 +707,11 @@ function renderList() {
     const e = document.createElement('em'); e.textContent = it.expr;
     const sm = document.createElement('small'); sm.textContent = 'olhos ' + it.eyes + ' · boca ' + it.mouth;
     const tg = document.createElement('div');
-    if (it.layer) { const z = document.createElement('span'); z.className = 'tag on'; z.textContent = 'camada ' + (+it.depth || 0).toFixed(1) + '×'; tg.appendChild(z); }
+    if (it.layer) {
+      const z = document.createElement('span'); z.className = 'tag on';
+      z.textContent = (it.back ? 'atrás ' : 'frente ') + (+it.depth || 0).toFixed(1) + '×'; tg.appendChild(z);
+      if (+it.sway) { const s = document.createElement('span'); s.className = 'tag on'; s.textContent = 'balanço'; tg.appendChild(s); }
+    }
     if (it.anim) { const z = document.createElement('span'); z.className = 'tag on'; z.textContent = 'animado'; tg.appendChild(z); }
     o.append(im, e, sm, tg); o.onclick = () => wOpen(idx);
     const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.title = 'Remover'; x.setAttribute('aria-label', 'Remover ' + it.name);
@@ -695,9 +729,11 @@ async function addFiles(fs, opts = {}) {
   fs = [...fs].filter(f => f.type.startsWith('image/'));
   if (!fs.length) return;
   const recs = fs.map(f => {
-    const o = list.find(x => x.name === f.name), t = opts.tags && opts.tags[f.name];
-    const base = t || (o ? {eyes: o.eyes, mouth: o.mouth, expr: o.expr} : guess(f.name));
-    return {name: f.name, file: f, fresh: !o && !t, ...base, layer: !!(t && t.layer) || !!(o && o.layer), depth: t && t.depth != null ? t.depth : o && o.depth != null ? o.depth : 1};
+    const o = list.find(x => x.name === f.name), t = opts.tags && opts.tags[f.name], src = t || o;
+    const base = src
+      ? {eyes: src.eyes || 'aberto', mouth: src.mouth || 'fechada', expr: src.expr || 'neutro', ...layerInfo(src)}
+      : {...guess(f.name), ...layerInfo(null)};
+    return {name: f.name, file: f, fresh: !o && !t, ...base};
   });
   const built = (await mapLimit(recs, 2, r => build(r).catch(() => null))).filter(Boolean);
   for (const b of built) {
@@ -744,37 +780,118 @@ function wShow(i) {
   }
   $('wprev').disabled = $('wsame').disabled = wi === 0;
   $('wnext').textContent = wi === list.length - 1 ? 'Concluir' : 'Próxima →';
-  $('wlayer').checked = !!it.layer;
-  $('wdepth').value = it.depth == null ? 1 : it.depth;
-  $('wdepth-v').textContent = (+$('wdepth').value).toFixed(1) + '×';
+  wPickReset();
+  wLayerShow(it);
 }
 function wOpen(i) { $('wizard').hidden = false; wShow(i || 0); }
-function wClose() { $('wizard').hidden = true; renderList(); }
+function wClose() { $('wizard').hidden = true; wPickReset(); renderList(); }
 $('wiz').onclick = () => list.length ? wOpen(0) : $('files').click();
 $('wclose').onclick = wClose;
 $('wprev').onclick = () => wShow(wi - 1);
 $('wsame').onclick = () => { const p = list[wi - 1], it = list[wi]; it.eyes = p.eyes; it.mouth = p.mouth; it.expr = p.expr; save(it); touch(); wShow(wi); };
 $('wnext').onclick = () => wi === list.length - 1 ? wClose() : wShow(wi + 1);
+
+/* camadas: frente/atrás, pivô, escala e balanço */
+let pivotPick = false;
+function wPickReset() {
+  pivotPick = false;
+  $('wpivotBtn').setAttribute('aria-pressed', 'false');
+  $('wpivotBtn').textContent = 'Definir pivô no desenho';
+  $('wimg').classList.remove('picking');
+}
+function wPivotPlace() {
+  const it = list[wi], img = $('wimg'), pic = img.parentElement, mark = $('wpivot');
+  const a = img.getBoundingClientRect(), b = pic.getBoundingClientRect();
+  if (!it || !it.layer || !a.width || !a.height) { mark.hidden = true; return; }
+  const p = layerInfo(it).pivot;
+  mark.hidden = false;
+  mark.style.left = (a.left - b.left + p.x * a.width) + 'px';
+  mark.style.top = (a.top - b.top + p.y * a.height) + 'px';
+}
+function wLayerShow(it) {
+  const inf = layerInfo(it);
+  $('wlayer').checked = inf.layer;
+  $('wlayerOpts').hidden = !inf.layer;
+  $('wback').checked = inf.back;
+  $('wdepth').value = inf.depth;
+  $('wscale').value = inf.scale;
+  $('wsway').value = inf.sway;
+  $('wdepth-v').textContent = inf.depth.toFixed(1) + '×';
+  $('wscale-v').textContent = inf.scale.toFixed(2) + '×';
+  $('wsway-v').textContent = inf.sway.toFixed(1);
+  $('wpivotMsg').textContent = 'Pivô em ' + Math.round(inf.pivot.x * 100) + '% / ' + Math.round(inf.pivot.y * 100) + '%. Use o ponto que deve ficar fixo: raiz do cabelo, ombro, base da cauda.';
+  for (const id of ['wdepth', 'wscale', 'wsway']) fillRange($(id));
+  wPivotPlace();
+}
+function wLayerSave() {
+  const it = list[wi]; if (!it) return;
+  it.layer = $('wlayer').checked;
+  it.back = $('wback').checked;
+  it.depth = +$('wdepth').value;
+  it.scale = +$('wscale').value;
+  it.sway = +$('wsway').value;
+  save(it); touch(); renderList();
+}
 $('wlayer').onchange = () => {
   const it = list[wi]; if (!it) return;
   it.layer = $('wlayer').checked;
-  // sugere uma profundidade pelo nome do arquivo: óculos/chapéu/cabelo ficam na frente, roupa atrás
-  if (it.layer && (!it.depth || +it.depth === 1)) {
+  if (it.layer && !it._layerSeen) {
+    // primeira vez que vira camada: sugere valores pelo nome, sem sobrescrever ajustes antigos
+    it._layerSeen = true;
     const n = it.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const d = /oculos|glasses|monoculo/.test(n) ? 1.8
-      : /chapeu|hat|bone|tiara|coroa|crown/.test(n) ? 1.9
-      : /cabelo|hair|franja|bigode|barba/.test(n) ? 1.3
-      : /roupa|corpo|body|braco|mao|hand/.test(n) ? 0.6 : 1;
-    it.depth = d;
-    $('wdepth').value = d; $('wdepth-v').textContent = d.toFixed(1) + '×';
+    if (it.depth == null || +it.depth === 1) {
+      it.depth = /oculos|glasses|monoculo/.test(n) ? 1.1
+        : /chapeu|hat|bone|tiara|coroa|crown/.test(n) ? 1.15
+        : /cabelo|hair|franja|bigode|barba/.test(n) ? 1.25
+        : /roupa|corpo|body|braco|mao|hand/.test(n) ? 0.6 : 1;
+    }
+    if (it.sway == null || +it.sway === 0) {
+      it.sway = /cabelo|hair|franja|cauda|rabo|asa|braco|manga|saia|vestido/.test(n) ? 1
+        : /chapeu|hat|bone|tiara|coroa|crown|brinco|earring/.test(n) ? 0.5
+        : /oculos|glasses|monoculo/.test(n) ? 0.15
+        : /roupa|corpo|body|mao|hand/.test(n) ? 0.4 : 0.5;
+    }
+    if (/atras|back|costas|cauda|rabo/.test(n)) it.back = true;
   }
-  save(it); touch(); renderList();
+  wLayerShow(it);
+  wLayerSave();
+  wPickReset();
 };
+$('wback').onchange = wLayerSave;
 $('wdepth').oninput = () => {
-  const v = +$('wdepth').value;
-  $('wdepth-v').textContent = v.toFixed(1) + '×';
-  const it = list[wi]; if (!it) return; it.depth = v; save(it); touch(); renderList();
+  $('wdepth-v').textContent = (+$('wdepth').value).toFixed(1) + '×';
+  fillRange($('wdepth')); wLayerSave();
 };
+$('wscale').oninput = () => {
+  $('wscale-v').textContent = (+$('wscale').value).toFixed(2) + '×';
+  fillRange($('wscale')); wLayerSave();
+};
+$('wsway').oninput = () => {
+  $('wsway-v').textContent = (+$('wsway').value).toFixed(1);
+  fillRange($('wsway')); wLayerSave();
+};
+$('wpivotBtn').onclick = () => {
+  const it = list[wi]; if (!it || !it.layer) return;
+  pivotPick = !pivotPick;
+  $('wpivotBtn').setAttribute('aria-pressed', String(pivotPick));
+  $('wpivotBtn').textContent = pivotPick ? 'Clique no ponto fixo…' : 'Definir pivô no desenho';
+  $('wimg').classList.toggle('picking', pivotPick);
+  if (pivotPick) $('wpivotMsg').textContent = 'Clique no desenho no ponto que não deve se mover. O resto gira em volta dele.';
+  else $('wpivotMsg').textContent = 'Pivô em ' + Math.round(layerInfo(it).pivot.x * 100) + '% / ' + Math.round(layerInfo(it).pivot.y * 100) + '%.';
+};
+$('wimg').onclick = e => {
+  const it = list[wi];
+  if (!pivotPick || !it || !it.layer) return;
+  const r = $('wimg').getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  it.pivot = {x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height)};
+  save(it); touch();
+  $('wpivotMsg').textContent = 'Pivô em ' + Math.round(it.pivot.x * 100) + '% / ' + Math.round(it.pivot.y * 100) + '%.';
+  wPickReset();
+  wPivotPlace();
+};
+$('wimg').onload = wPivotPlace;
+addEventListener('resize', () => { if (!$('wizard').hidden) wPivotPlace(); });
 
 /* ---------- câmera e rastreamento ---------- */
 let curCam = '';
@@ -1065,21 +1182,59 @@ function animIdx(it, now) {
 const animBmp = (it, now) => it && it.anim && cfg.anim && it.anim.frames.length > 1 ? it.anim.frames[animIdx(it, now)] : (it && it.bmp);
 function animSig(it, now) { return cfg.anim && it && it.anim && it.anim.frames.length > 1 ? animIdx(it, now) : -1; }
 
-// Camadas (acessórios) ficam por cima e têm parallax próprio, maior quanto a profundidade.
-function drawLayers(w, h, s, mv, now) {
-  const layers = list.filter(it => it.layer).sort((a, b) => (+a.depth || 0) - (+b.depth || 0));
+// Camadas (acessórios) têm parallax próprio e podem ficar na frente ou atrás do avatar.
+// A mola usa a velocidade da cabeça: o cabelo/braço balança com atraso e volta sozinho.
+const LSPR = new Map();
+let lLastYaw = 0, lLastX = 0, lLastRoll = 0;
+function layerStep(dt) {
+  const d = Math.min(0.1, Math.max(0.001, dt / 1000));
+  let active = false;
+  const vx = (S.yaw - lLastYaw) / d + (S.x - lLastX) / d * 0.6;
+  const vr = (S.roll - lLastRoll) / d;
+  for (const it of list) {
+    const sway = +it.sway || 0;
+    if (!it.layer || sway <= 0) { LSPR.delete(it.name); continue; }
+    const dep = Math.max(0, Math.min(2, +it.depth || 0));
+    const tgt = Math.max(-0.5, Math.min(0.5, (S.roll * 0.5 + S.yaw * 0.18) * dep - vx * 0.045 - vr * 0.09));
+    let st = LSPR.get(it.name);
+    if (!st) { st = {a: tgt, v: 0}; LSPR.set(it.name, st); }
+    st.v += ((tgt - st.a) * 90 - st.v * 11) * d;
+    st.a += st.v * d;
+    if (Math.abs(st.v) > 0.0008 || Math.abs(tgt - st.a) > 0.0008) active = true;
+    else { st.a = tgt; st.v = 0; }
+  }
+  lLastYaw = S.yaw; lLastX = S.x; lLastRoll = S.roll;
+  return active;
+}
+function layerAngle(it) {
+  const st = LSPR.get(it.name);
+  return st ? st.a * (+it.sway || 0) : 0;
+}
+function drawLayer(it, w, h, s, mv, now) {
+  const d = Math.max(0, Math.min(2, +it.depth || 0));
+  const b = animBmp(it, now);
+  if (!b) return;
+  const k = Math.min(w * 0.9 / b.width, h * 0.9 / b.height);
+  const bw = b.width * k, bh = b.height * k;
+  const p = it.pivot || {x: .5, y: .5};
+  const px = (p.x - .5) * bw, py = (p.y - .5) * bh;
+  const sc = Math.max(0.5, Math.min(1.5, +it.scale || 1));
+  ctx.save();
+  ctx.translate(w / 2 + S.x * 500 * s * mv * d, h / 2 + S.y * 350 * s * mv * d);
+  ctx.translate(px, py);
+  ctx.rotate(S.roll * mv * d + layerAngle(it));
+  ctx.scale(sc, sc);
+  ctx.translate(-px, -py);
+  ctx.translate(S.yaw * 160 * s * mv * d, S.pitch * 200 * s * mv * d);
+  ctx.drawImage(b, -bw / 2, -bh / 2, bw, bh);
+  ctx.restore();
+}
+function drawLayers(w, h, s, mv, now, back) {
+  const layers = list.filter(it => it.layer && !!it.back === !!back)
+    .sort((a, b) => (+a.depth || 0) - (+b.depth || 0));
   for (const it of layers) {
     if (it.expr !== 'neutro' && it.expr !== 'qualquer' && it.expr !== S.expr) continue;
-    const d = Math.max(0, Math.min(2, +it.depth || 0));
-    const b = animBmp(it, now);
-    if (!b) continue;
-    const k = Math.min(w * 0.9 / b.width, h * 0.9 / b.height);
-    ctx.save();
-    ctx.translate(w / 2 + S.x * 500 * s * mv * d, h / 2 + S.y * 350 * s * mv * d);
-    ctx.rotate(S.roll * mv * d);
-    ctx.translate(S.yaw * 160 * s * mv * d, S.pitch * 200 * s * mv * d);
-    ctx.drawImage(b, -b.width * k / 2, -b.height * k / 2, b.width * k, b.height * k);
-    ctx.restore();
+    drawLayer(it, w, h, s, mv, now);
   }
 }
 
@@ -1326,20 +1481,25 @@ function draw(w = cv.width, h = cv.height, opaque = true) {
   const s = Math.min(w / 640, h / 760);
   const it = chosen();
   const frame = animBmp(it, now);
-  if (it && cfg.warp) {
-    try {
-      if (wrDraw(it, w, h, s, mv, frame)) { drawLayers(w, h, s, mv, now); return; }   // malha 2.5D + camadas
-    } catch (e) { WR.lost = true; WR.ok = false; WR.gl = null; }   // sem WebGL: cai no desenho antigo de vez
+  const warpTry = !!(it && cfg.warp);
+  if (warpTry) drawLayers(w, h, s, mv, now, true);   // peças de trás, atrás da base
+  let drew = false;
+  if (warpTry) {
+    try { drew = wrDraw(it, w, h, s, mv, frame); }   // malha 2.5D
+    catch (e) { WR.lost = true; WR.ok = false; WR.gl = null; }   // sem WebGL: cai no desenho antigo de vez
   }
-  ctx.save();
-  ctx.translate(w / 2 + S.x * 500 * s * mv, h / 2 + S.y * 350 * s * mv);
-  if (it) {
-    const b = frame || it.bmp, k = Math.min(w * 0.9 / b.width, h * 0.9 / b.height);
-    ctx.rotate(S.roll * mv); ctx.translate(S.yaw * 160 * s * mv, S.pitch * 200 * s * mv);
-    ctx.drawImage(b, -b.width * k / 2, -b.height * k / 2, b.width * k, b.height * k);
-  } else drawDefault(s);
-  ctx.restore();
-  drawLayers(w, h, s, mv, now);
+  if (!drew) {
+    if (!warpTry) drawLayers(w, h, s, mv, now, true);
+    ctx.save();
+    ctx.translate(w / 2 + S.x * 500 * s * mv, h / 2 + S.y * 350 * s * mv);
+    if (it) {
+      const b = frame || it.bmp, k = Math.min(w * 0.9 / b.width, h * 0.9 / b.height);
+      ctx.rotate(S.roll * mv); ctx.translate(S.yaw * 160 * s * mv, S.pitch * 200 * s * mv);
+      ctx.drawImage(b, -b.width * k / 2, -b.height * k / 2, b.width * k, b.height * k);
+    } else drawDefault(s);
+    ctx.restore();
+  }
+  drawLayers(w, h, s, mv, now, false);   // peças da frente, por cima da base
 }
 
 // só redesenha quando algo muda: avatar parado quase não usa CPU/GPU
@@ -1406,6 +1566,7 @@ function render(now) {
     if (Math.abs(d) > 5e-4) { S[k] += d * (k === 'mouth' ? km : kp); moved = true; }
   }
   if (cfg.warp) wrStep(dt);   // mola do balanço, independente do desenho estar a 30 fps
+  if (layerStep(dt)) moved = true;   // mola das peças (cabelo, braço) com atraso
   S.expr = forced || detected;
   // piscada automática: fecha os dois olhos por ~0,15 s de vez em quando
   if (cfg.blink && running && S.expr === 'neutro' && !avatarHidden && now >= nextBlink) {
@@ -1605,7 +1766,7 @@ $('bkExp').onclick = async () => {
   const files = [], meta = {versao: 2, itens: {}, perfis: profiles};
   for (const it of list) {
     files.push({name: 'imagens/' + it.name, data: new Uint8Array(await it.file.arrayBuffer())});
-    meta.itens[it.name] = {eyes: it.eyes, mouth: it.mouth, expr: it.expr, layer: !!it.layer, depth: it.depth == null ? 1 : it.depth, mime: it.file.type || mimeOfName(it.name)};
+    meta.itens[it.name] = {eyes: it.eyes, mouth: it.mouth, expr: it.expr, ...layerInfo(it), mime: it.file.type || mimeOfName(it.name)};
   }
   files.push({name: 'marcacoes.json', data: new TextEncoder().encode(JSON.stringify(meta, null, 1))});
   download('mini-vtuber-backup.zip', makeZip(files));
@@ -1682,7 +1843,7 @@ async function profSaveCurrent() {
     name, at: Date.now(), versao: 1,
     cfg: {...cfg, camsel: wantCam, micsel: wantMic},
     train: JSON.parse(JSON.stringify(profiles)),
-    imgs: list.map(it => ({name: it.name, file: it.file, eyes: it.eyes, mouth: it.mouth, expr: it.expr, layer: !!it.layer, depth: it.depth == null ? 1 : it.depth}))
+    imgs: list.map(it => ({name: it.name, file: it.file, eyes: it.eyes, mouth: it.mouth, expr: it.expr, ...layerInfo(it)}))
   };
   try {
     await idbProf('readwrite', s => s.put(rec));
@@ -1702,7 +1863,7 @@ async function profLoad(name) {
   // o perfil vira o conjunto atual também no armazenamento: ao reabrir o app, ele continua carregado
   await idb('readwrite', s => {
     s.clear();
-    for (const it of list) s.put({name: it.name, file: it.file, eyes: it.eyes, mouth: it.mouth, expr: it.expr, layer: !!it.layer, depth: it.depth == null ? 1 : it.depth});
+    for (const it of list) s.put({name: it.name, file: it.file, eyes: it.eyes, mouth: it.mouth, expr: it.expr, ...layerInfo(it)});
   }).catch(() => {});
   sortList(); renderList(); touch();
   profiles = rec.train && typeof rec.train === 'object' ? rec.train : {};
