@@ -13,7 +13,7 @@
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%2F11-0078D4?logo=windows&logoColor=white">
   <img alt="Linux" src="https://img.shields.io/badge/Linux-x64-FCC624?logo=linux&logoColor=black">
   <img alt="Electron" src="https://img.shields.io/badge/Electron-44-47848F?logo=electron&logoColor=white">
-  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.6.0-7C3AED">
+  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.7.0-7C3AED">
 </p>
 
 ## O que é
@@ -44,10 +44,10 @@ Os arquivos prontos ficam na aba **[Releases](https://github.com/nieloncardoso/m
 
 | Sistema | Arquivo | Como usar |
 |---|---|---|
-| Windows | `MiniVTuber-instalador-1.6.0.exe` | Instala e cria atalho no menu Iniciar |
-| Windows | `MiniVTuber-portatil-1.6.0.exe` | Roda direto, sem instalar |
-| Linux | `MiniVTuber-1.6.0-linux.AppImage` | `chmod +x` e execute |
-| Linux | `MiniVTuber-1.6.0-linux.deb` | `sudo apt install ./MiniVTuber-1.6.0-linux.deb` |
+| Windows | `MiniVTuber-instalador-1.7.0.exe` | Instala e cria atalho no menu Iniciar |
+| Windows | `MiniVTuber-portatil-1.7.0.exe` | Roda direto, sem instalar |
+| Linux | `MiniVTuber-1.7.0-linux.AppImage` | `chmod +x` e execute |
+| Linux | `MiniVTuber-1.7.0-linux.deb` | `sudo apt install ./MiniVTuber-1.7.0-linux.deb` |
 
 > Se a Release ainda não estiver publicada, use a seção **Gerar os executáveis** abaixo.
 
@@ -121,8 +121,8 @@ npm run dist:win
 
 Saída em `dist\`:
 
-- `MiniVTuber-instalador-1.6.0.exe`
-- `MiniVTuber-portatil-1.6.0.exe`
+- `MiniVTuber-instalador-1.7.0.exe`
+- `MiniVTuber-portatil-1.7.0.exe`
 
 ### Linux
 
@@ -142,20 +142,20 @@ npm run dist:linux
 
 Saída em `dist/`:
 
-- `MiniVTuber-1.6.0-linux.AppImage`
-- `MiniVTuber-1.6.0-linux.deb`
+- `MiniVTuber-1.7.0-linux.AppImage`
+- `MiniVTuber-1.7.0-linux.deb`
 
 Se o AppImage não abrir por falta de FUSE:
 
 ```bash
-chmod +x MiniVTuber-1.6.0-linux.AppImage
-./MiniVTuber-1.6.0-linux.AppImage --appimage-extract-and-run
+chmod +x MiniVTuber-1.7.0-linux.AppImage
+./MiniVTuber-1.7.0-linux.AppImage --appimage-extract-and-run
 ```
 
 Se aparecer erro de **sandbox** (comum no Ubuntu 24.04 e no Mint 22), prefira o `.deb` ou rode:
 
 ```bash
-./MiniVTuber-1.6.0-linux.AppImage --no-sandbox
+./MiniVTuber-1.7.0-linux.AppImage --no-sandbox
 ```
 
 ### As duas versões pelo GitHub Actions
@@ -163,7 +163,7 @@ Se aparecer erro de **sandbox** (comum no Ubuntu 24.04 e no Mint 22), prefira o 
 O workflow `.github/workflows/build.yml` monta Windows e Linux:
 
 - **Manual:** aba **Actions → Gerar Windows e Linux → Run workflow**.
-- **Por tag:** crie e envie uma tag `v1.6.0`; os arquivos vão para uma Release automaticamente.
+- **Por tag:** crie e envie uma tag `v1.7.0`; os arquivos vão para uma Release automaticamente.
 
 ## Estrutura
 

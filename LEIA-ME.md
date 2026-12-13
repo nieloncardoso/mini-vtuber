@@ -2,6 +2,15 @@
 
 Rastreio facial leve, avatar em PNG com **movimento 2.5D**, **conversor de estados** (olhos e bocas a partir de 1 PNG) e saída para a OBS — **Spout2 no Windows** ou **captura de janela + chroma key no Linux** — tudo em um só programa.
 
+## Novidades da 1.7.0
+
+- **2.5D com guia e teste**: o movimento 2.5D já existia; agora tem um guia completo em `GUIA-2.5D.md` e os botões **Testar movimento** e **Guia do 2.5D** em Ajustes. O teste move o avatar por 3 segundos, mesmo sem câmera.
+- **Camadas 2.5D**: o app sugere a profundidade pelo nome do arquivo (óculos e chapéu na frente, roupa atrás), mas você pode ajustar.
+- **Piscada automática**: o avatar fecha os dois olhos de vez em quando no rosto neutro, usando a sua imagem de olhos fechados. Dá para desligar em Ajustes.
+- **Rastreio em 15 FPS** além de 12, 20, 30 e Automático.
+- **Mais leve**: o Face Mesh clássico só carrega quando é usado; o Face Landmarker não calcula mais blendshapes e matriz 3D que o app não usava; o Spout foi limitado a 24 FPS e o loop pausa quando a janela está escondida sem Spout.
+- **Correção**: alternar entre o rastreio clássico e o novo não quebra mais o Face Landmarker.
+
 ## Novidades da 1.6.0
 
 - **Rastreio novo (Face Landmarker)**, mais preciso, com o Face Mesh clássico como reserva. O modelo vai junto no pacote e funciona offline.
@@ -38,8 +47,8 @@ Faça isso **no Windows**, uma vez.
        npm run dist
 
    Saída na pasta `dist\`:
-   - `MiniVTuber-instalador-1.6.0.exe` (instala, cria atalho)
-   - `MiniVTuber-portatil-1.6.0.exe` (roda direto, sem instalar)
+   - `MiniVTuber-instalador-1.7.0.exe` (instala, cria atalho)
+   - `MiniVTuber-portatil-1.7.0.exe` (roda direto, sem instalar)
 
    Só quer a pasta com o .exe, sem instalador? Use `npm run dist:pasta` (sai em `dist\win-unpacked\Mini VTuber.exe`).
 
@@ -57,13 +66,13 @@ O Linux usa o mesmo código, sem o Spout. O pacote **precisa ser gerado no Linux
        npm run dist:linux
 
 3. Saída na pasta `dist/`:
-   - `MiniVTuber-1.6.0-linux.AppImage` (roda direto)
-   - `MiniVTuber-1.6.0-linux.deb` (instala no menu)
+   - `MiniVTuber-1.7.0-linux.AppImage` (roda direto)
+   - `MiniVTuber-1.7.0-linux.deb` (instala no menu)
 
    Se o AppImage não abrir por falta de FUSE:
 
-       chmod +x MiniVTuber-1.6.0-linux.AppImage
-       ./MiniVTuber-1.6.0-linux.AppImage --appimage-extract-and-run
+       chmod +x MiniVTuber-1.7.0-linux.AppImage
+       ./MiniVTuber-1.7.0-linux.AppImage --appimage-extract-and-run
 
    Se aparecer erro de sandbox (Ubuntu 24.04 / Mint 22), use o `.deb` ou rode com `--no-sandbox`.
 
