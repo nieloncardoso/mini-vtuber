@@ -26,7 +26,8 @@ Foi feito para ser leve: roda em PC modesto, funciona offline e tem um **modo ec
 
 - **Rastreio facial offline** com MediaPipe **Face Landmarker** (novo, mais preciso) e **Face Mesh** clássico como reserva leve.
 - **Estabilização One Euro**: reduz o tremor com o rosto parado sem atrasar movimentos rápidos.
-- **Movimento 2.5D**: a imagem vira uma malha WebGL e ganha parallax, respiração e balanço de cabelo/roupa com atraso. Aceita **camadas** (chapéu, óculos, cabelo) com profundidade própria.
+- **Movimento 2.5D**: a imagem vira uma malha WebGL e ganha parallax, respiração e balanço de cabelo/roupa com atraso. Aceita **camadas** (chapéu, óculos, cabelo) com profundidade própria. Guia completo em **[GUIA-2.5D.md](GUIA-2.5D.md)**.
+- **Piscada automática**: fecha os olhos de vez em quando no rosto neutro, usando a sua imagem de olhos fechados. Dá para desligar em Ajustes.
 - **Conversor de estados**: gera olhos e bocas a partir de um único PNG.
 - **Expressões**: feliz, surpreso, bravo, triste, piscadinha, beijinho e medo, com treino do seu próprio jeito de fazer cada cara.
 - **Imagens animadas**: GIF, APNG e WebP tocam os quadros no avatar.
@@ -59,6 +60,15 @@ Os arquivos prontos ficam na aba **[Releases](https://github.com/nieloncardoso/m
 5. Configure a saída para a OBS (veja abaixo).
 
 As imagens ficam salvas no seu computador, na pasta de dados do Electron. O app não envia fotos, vídeo ou áudio para servidores.
+
+## Preparar o avatar 2.5D
+
+O 2.5D usa as imagens que você já tem, sem modelo 3D. O passo a passo da arte, das camadas e dos ajustes está em **[GUIA-2.5D.md](GUIA-2.5D.md)**.
+
+1. Exporte o avatar em PNG com fundo transparente, entre 768 e 1024 px.
+2. Para chapéu, óculos ou cabelo, exporte uma camada **do mesmo tamanho e alinhada** ao avatar.
+3. Importe tudo em **Imagens** e marque a camada com **Usar como camada**.
+4. Em **Ajustes → Movimento 2.5D**, clique em **Testar movimento** e ajuste intensidade, mola e malha.
 
 ## Usar na OBS
 
@@ -170,11 +180,13 @@ O workflow `.github/workflows/build.yml` monta Windows e Linux:
 | `stickers_twitch/` | PNGs de exemplo para testar o avatar |
 | `build/icon.png` | Ícone do app |
 | `docs/preview.png` | Captura usada neste README |
+| `GUIA-2.5D.md` | Tutorial de arte e ajustes do movimento 2.5D |
+| `GUIA-LIVE2D.md` | Caminho para um modelo Live2D rigado |
 | `construir-exe.bat` | Gera os `.exe` no Windows |
 | `construir-linux.sh` | Gera AppImage/.deb no Linux |
 | `.github/workflows/build.yml` | Monta as duas versões no GitHub Actions |
 
-O manual completo, com todos os ajustes e soluções de problemas, está em **[LEIA-ME.md](LEIA-ME.md)**. O caminho para um modelo Live2D está em **[GUIA-LIVE2D.md](GUIA-LIVE2D.md)**.
+O manual completo, com todos os ajustes e soluções de problemas, está em **[LEIA-ME.md](LEIA-ME.md)**. O guia do avatar 2.5D está em **[GUIA-2.5D.md](GUIA-2.5D.md)**. O caminho para um modelo Live2D está em **[GUIA-LIVE2D.md](GUIA-LIVE2D.md)**.
 
 ## Limitações e notas
 

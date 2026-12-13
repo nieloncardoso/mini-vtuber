@@ -14,29 +14,51 @@ addEventListener('error', function (e) {
 addEventListener('unhandledrejection', function (e) { __push('Promessa rejeitada: ' + ((e.reason && e.reason.message) || e.reason)); });
 </script>
 <script>
-// No app instalado o rastreador vem da pasta vendor (funciona sem internet); no navegador usa a CDN
+// No app instalado o rastreador vem da pasta vendor (funciona sem internet); no navegador usa a CDN.
+// O Face Mesh clássico só é baixado/aberto quando o rastreio clássico é realmente usado (economiza memória e abertura).
 window.__MP = window.desktop ? 'vendor/mediapipe/' : 'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/';
-window.__mpReady = new Promise(function (res) { var s = document.createElement('script'); s.src = window.__MP + 'face_mesh.js'; if (!window.desktop) s.crossOrigin = 'anonymous'; s.onload = s.onerror = res; document.head.appendChild(s); });
-// MediaPipe Tasks (Face Landmarker): modelo novo, com blendshapes de olho/boca/sobrancelha.
+window.__mpReady = null;
+window.__loadMP = function () {
+  if (window.__mpReady) return window.__mpReady;
+  window.__mpReady = new Promise(function (res) {
+    var s = document.createElement('script');
+    s.src = window.__MP + 'face_mesh.js';
+    if (!window.desktop) s.crossOrigin = 'anonymous';
+    s.onload = s.onerror = res;
+    document.head.appendChild(s);
+  });
+  return window.__mpReady;
+};
+// MediaPipe Tasks (Face Landmarker): modelo novo, com landmarks de olho/boca/sobrancelha.
 // Carrega só quando o rastreio novo é usado, e cai para o clássico se o modelo não abrir.
+// As saídas de blendshapes e matriz 3D ficam desligadas: o app não as usa e elas custam tempo por quadro.
 window.__mpV2 = null;
 window.__loadMPV2 = function () {
   if (window.__mpV2) return window.__mpV2;
   window.__mpV2 = (async function () {
     var base = new URL('./vendor/vision/', location.href).href;
-    var vision = await import(base + 'vision_bundle.mjs');
-    var fileset = await vision.FilesetResolver.forVisionTasks(base + 'wasm');
-    var lastErr;
-    for (var i = 0; i < 2; i++) {
-      try {
-        return await vision.FaceLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: base + 'face_landmarker.task', delegate: i ? 'CPU' : 'GPU' },
-          runningMode: 'VIDEO', numFaces: 1,
-          outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true
-        });
-      } catch (e) { lastErr = e; }
+    // O Face Mesh clássico usa um Module global do Emscripten. Se ele já estiver carregado,
+    // esse Module quebra o wasm do Tasks ("Module.arguments has been replaced...").
+    // Guarda o Module atual, esconde durante a criação do Face Landmarker e devolve depois.
+    var oldModule = window.Module;
+    window.Module = undefined;
+    try {
+      var vision = await import(base + 'vision_bundle.mjs');
+      var fileset = await vision.FilesetResolver.forVisionTasks(base + 'wasm');
+      var lastErr;
+      for (var i = 0; i < 2; i++) {
+        try {
+          return await vision.FaceLandmarker.createFromOptions(fileset, {
+            baseOptions: { modelAssetPath: base + 'face_landmarker.task', delegate: i ? 'CPU' : 'GPU' },
+            runningMode: 'VIDEO', numFaces: 1,
+            outputFaceBlendshapes: false, outputFacialTransformationMatrixes: false
+          });
+        } catch (e) { lastErr = e; }
+      }
+      throw lastErr || new Error('não consegui iniciar o Face Landmarker');
+    } finally {
+      window.Module = oldModule;
     }
-    throw lastErr || new Error('não consegui iniciar o Face Landmarker');
   })();
   return window.__mpV2;
 };
@@ -263,8 +285,10 @@ summary{cursor:pointer}
       <label class="field"><span>Rastreio facial</span><select id="tracker"><option value="auto">Automático (novo)</option><option value="new">Face Landmarker (novo)</option><option value="classic">Clássico (leve)</option></select></label>
       <label class="field"><span>Câmera</span><select id="camsel"><option value="">Padrão</option></select></label>
       <button class="btn" id="camrefresh" style="width:100%;margin:2px 0 4px">Atualizar lista de câmeras</button>
-      <label class="field"><span>Rastreio</span><select id="fps"><option value="auto">Automático</option><option value="12">12 FPS</option><option value="20">20 FPS</option><option value="30">30 FPS</option></select></label>
+      <label class="field"><span>Rastreio</span><select id="fps"><option value="auto">Automático</option><option value="12">12 FPS</option><option value="15">15 FPS</option><option value="20">20 FPS</option><option value="30">30 FPS</option></select></label>
       <label class="sw"><span>Uso óculos (suaviza mais)</span><input type="checkbox" id="glasses"><i></i></label>
+      <label class="sw"><span>Piscar automaticamente</span><input type="checkbox" id="blink" checked><i></i></label>
+      <p class="hint">Pisca de vez em quando quando o avatar está neutro. Precisa de uma imagem de olhos fechados na lista para aparecer.</p>
       <label class="sw"><span>Espelhar (como um espelho)</span><input type="checkbox" id="mirror" checked><i></i></label>
       <label class="sw"><span>Mostrar prévia da câmera</span><input type="checkbox" id="showcam"><i></i></label>
       <label class="sw"><span>Ligar câmera ao abrir</span><input type="checkbox" id="auto"><i></i></label>
@@ -315,6 +339,8 @@ summary{cursor:pointer}
       <label class="field"><span>Cabelo e roupa (mola)</span><input type="range" id="sway" min="0" max="2" step="0.1" value="1"><output id="sway-v"></output></label>
       <label class="field"><span>Qualidade da malha</span><select id="warpq"><option value="12">Leve (12×12)</option><option value="20" selected>Normal (20×20)</option><option value="28">Alta (28×28)</option></select></label>
       <p class="hint">Dá parallax ao virar a cabeça, respiração e balanço com atraso, usando as imagens que você já tem. Se o PC engasgar, use a malha leve ou desligue.</p>
+      <div class="row2" style="margin:8px 0 4px"><button class="btn" id="test25">Testar movimento</button><button class="btn" id="guide25">Guia do 2.5D</button></div>
+      <p class="hint" id="test25Msg">O teste move o avatar por 3 segundos, mesmo sem câmera.</p>
       <div id="spoutBox" hidden>
         <h2>Spout (OBS)</h2>
         <label class="sw"><span>Enviar avatar com fundo transparente</span><input type="checkbox" id="spout"><i></i></label>
@@ -386,12 +412,13 @@ const EXPR = ['feliz', 'surpreso', 'bravo', 'triste', 'piscadinha', 'beijinho', 
 const OPT = {eyes: ['aberto', 'meio', 'fechado', 'qualquer'], mouth: ['fechada', 'meia', 'aberta', 'qualquer'], expr: ['neutro', ...EXPR, 'qualquer']};
 const EY = {aberto: 0, meio: 1, fechado: 2}, MO = {fechada: 0, meia: 1, aberta: 2};
 const BG = {green: '#00b140', magenta: '#ff00ff', dark: '#15171c'};
-const S = {roll: 0, yaw: 0, pitch: 0, x: 0, y: 0, mouth: 0, brow: 0, blinkL: 0, blinkR: 0, expr: 'neutro'};
+const S = {roll: 0, yaw: 0, pitch: 0, x: 0, y: 0, mouth: 0, brow: 0, blinkL: 0, blinkR: 0, eyeLvl: 0, expr: 'neutro'};
 const T = {roll: 0, yaw: 0, pitch: 0, x: 0, y: 0, mouth: 0, brow: 0, blinkL: 0, blinkR: 0, eyeLvl: 0};
 const list = [];
 let db = null, dirty = true, forced = null, detected = 'neutro', cand = 'neutro', cnt = 0, avatarHidden = false;
 let mesh = null, mp2 = null, trackerMode = 'classic', running = false, busy = false, lastT = 0, lastFaceT = 0, avg = 15, face = true, lostAt = 0, lastResAt = 0, lastSeen = 0, faceRun = 0, fcount = 0;
 let rs = null, N = null, calib = null, cA = false, cB = false, wantCam = '', wantMic = '', nextAutoCal = 0;
+let autoBlinkUntil = 0, nextBlink = 0, demo = null;
 const touch = () => dirty = true;
 let hudMsg = '', lastK = '', dbgV = {}, lastD = 0, lastM = 0;
 
@@ -416,7 +443,7 @@ function oeFilter(k, v, dt) {
 
 /* ---------- configurações ---------- */
 const IS_LINUX = (window.desktop && window.desktop.platform === 'linux') || /Linux/.test(navigator.userAgent);
-const IDS = ['tracker', 'fps', 'glasses', 'mirror', 'showcam', 'auto', 'hideidle', 'hideafter', 'autocal', 'sens', 'msens', 'move', 'oneeuro', 'bg', 'imax', 'anim', 'warp', 'warpint', 'breath', 'sway', 'warpq', 'spout', 'spoutsz', 'mic', 'micmode', 'micth', 'micgain', 'hold', 'kf', 'kt', 'kb', 'ks', 'kk', 'km', 'pad', 'checkupd'];
+const IDS = ['tracker', 'fps', 'glasses', 'blink', 'mirror', 'showcam', 'auto', 'hideidle', 'hideafter', 'autocal', 'sens', 'msens', 'move', 'oneeuro', 'bg', 'imax', 'anim', 'warp', 'warpint', 'breath', 'sway', 'warpq', 'spout', 'spoutsz', 'mic', 'micmode', 'micth', 'micgain', 'hold', 'kf', 'kt', 'kb', 'ks', 'kk', 'km', 'pad', 'checkupd'];
 const cfg = {};
 const DEF = {};
 for (const id of IDS) { const e = $(id); DEF[id] = e.type === 'checkbox' ? e.checked : e.value; }
@@ -710,7 +737,21 @@ $('wclose').onclick = wClose;
 $('wprev').onclick = () => wShow(wi - 1);
 $('wsame').onclick = () => { const p = list[wi - 1], it = list[wi]; it.eyes = p.eyes; it.mouth = p.mouth; it.expr = p.expr; save(it); touch(); wShow(wi); };
 $('wnext').onclick = () => wi === list.length - 1 ? wClose() : wShow(wi + 1);
-$('wlayer').onchange = () => { const it = list[wi]; if (!it) return; it.layer = $('wlayer').checked; save(it); touch(); renderList(); };
+$('wlayer').onchange = () => {
+  const it = list[wi]; if (!it) return;
+  it.layer = $('wlayer').checked;
+  // sugere uma profundidade pelo nome do arquivo: óculos/chapéu/cabelo ficam na frente, roupa atrás
+  if (it.layer && (!it.depth || +it.depth === 1)) {
+    const n = it.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const d = /oculos|glasses|monoculo/.test(n) ? 1.8
+      : /chapeu|hat|bone|tiara|coroa|crown/.test(n) ? 1.9
+      : /cabelo|hair|franja|bigode|barba/.test(n) ? 1.3
+      : /roupa|corpo|body|braco|mao|hand/.test(n) ? 0.6 : 1;
+    it.depth = d;
+    $('wdepth').value = d; $('wdepth-v').textContent = d.toFixed(1) + '×';
+  }
+  save(it); touch(); renderList();
+};
 $('wdepth').oninput = () => {
   const v = +$('wdepth').value;
   $('wdepth-v').textContent = v.toFixed(1) + '×';
@@ -823,7 +864,7 @@ async function start() {
       }
     }
     if (trackerMode === 'classic') {
-      await window.__mpReady;
+      await window.__loadMP();
       if (typeof FaceMesh === 'undefined') throw new Error(window.desktop ? 'não consegui carregar o rastreador (pasta vendor/mediapipe ausente ou corrompida)' : 'não consegui carregar o rastreador (verifique a internet)');
       if (!mesh) {
         mesh = new FaceMesh({locateFile: f => window.__MP + f});
@@ -833,7 +874,7 @@ async function start() {
     }
     const note = await openCam();
     rs = null; N = null; calib = null; face = true; running = true;
-    lastSeen = performance.now(); faceRun = 0;
+    lastSeen = performance.now(); faceRun = 0; nextBlink = performance.now() + 2000; autoBlinkUntil = 0;
     setStatus(note ? note + ' Procurando rosto…' : 'Procurando rosto…', note ? 'warn' : 'work', note ? 8000 : 0);
     $('start').textContent = 'Desligar câmera'; $('start').classList.add('on');
     ensureTicker();
@@ -842,6 +883,8 @@ async function start() {
 function stop() {
   running = false; stopPump();
   busy = false; sendId++;   // um quadro do rastreador ainda a caminho não pode travar o próximo início
+  autoBlinkUntil = 0;
+  S.eyeLvl = 0; S.blinkL = 0; S.blinkR = 0;   // não deixa o avatar parado de olhos fechados
   if (vid.srcObject) { vid.srcObject.getTracks().forEach(t => t.stop()); vid.srcObject = null; }
   $('start').textContent = 'Ligar câmera'; $('start').classList.remove('on');
   setStatus('Câmera desligada.', ''); $('stats').textContent = '';
@@ -980,7 +1023,7 @@ function pick() {
   if (!pool.length) return null;
   let ex = S.expr;
   if (!pool.some(i => i.expr === ex)) ex = 'neutro';
-  let ey = T.eyeLvl;
+  let ey = S.eyeLvl;
   if (ey === 1 && !pool.some(i => i.eyes === 'meio')) ey = 0;
   let mo = S.mouth < 0.2 ? 0 : S.mouth < 0.55 ? 1 : 2;
   if (mo === 1 && !pool.some(i => i.mouth === 'meia')) mo = S.mouth > 0.35 ? 2 : 0;
@@ -1314,7 +1357,7 @@ function render(now) {
   const faceOk = face && faceRun >= 3;
   // recalibração automática: só com o rosto parado, neutro e sem gravação em andamento
   if (cfg.autocal && !calib && N && nextAutoCal && now > nextAutoCal && faceOk && !train.exp && !forced && detected === 'neutro' && S.expr === 'neutro' && T.mouth < 0.1) startCalib(true);
-  const wantHide = cfg.hideidle && running && !train.exp;
+  const wantHide = cfg.hideidle && running && !train.exp && !demo;
   let avChanged = false;
   if (avatarHidden) {
     if (faceOk || !wantHide) { avatarHidden = false; avChanged = true; }
@@ -1325,14 +1368,37 @@ function render(now) {
   let moved = false;
   trainTick(now);
   micUpdate(dt);
+  // teste do 2.5D: anima o avatar sem câmera (yaw, pitch e inclinação)
+  let dv = null;
+  if (demo) {
+    const p = (now - demo.t0) / demo.dur;
+    if (p >= 1) {
+      demo = null;
+      S.roll = S.yaw = S.pitch = S.x = S.y = 0;
+      dirty = true;
+      ensureTicker();
+    } else {
+      const w = Math.sin(p * Math.PI * 2);
+      dv = {roll: w * 0.12, yaw: w * 0.3, pitch: Math.sin(p * Math.PI * 4) * 0.09, x: 0, y: 0, brow: 0, mouth: 0};
+    }
+  }
   const kp = 1 - Math.exp(-dt / 45), km = 1 - Math.exp(-dt / 30);
   for (const k of ['roll', 'yaw', 'pitch', 'x', 'y', 'brow', 'mouth']) {
-    const d = (k === 'mouth' ? mouthTarget() : T[k]) - S[k];
+    const d = (k === 'mouth' ? mouthTarget() : dv ? dv[k] : T[k]) - S[k];
     if (Math.abs(d) > 5e-4) { S[k] += d * (k === 'mouth' ? km : kp); moved = true; }
   }
   if (cfg.warp) wrStep(dt);   // mola do balanço, independente do desenho estar a 30 fps
-  S.blinkL = T.blinkL; S.blinkR = T.blinkR; S.expr = forced || detected;
-  const key = S.expr + T.eyeLvl + T.blinkL + T.blinkR;
+  S.expr = forced || detected;
+  // piscada automática: fecha os dois olhos por ~0,15 s de vez em quando
+  if (cfg.blink && running && S.expr === 'neutro' && !avatarHidden && now >= nextBlink) {
+    autoBlinkUntil = now + 130 + Math.random() * 60;
+    nextBlink = autoBlinkUntil + 2400 + Math.random() * 4600;
+  }
+  const blinking = cfg.blink && now < autoBlinkUntil;
+  S.eyeLvl = blinking ? 2 : T.eyeLvl;
+  S.blinkL = blinking ? 1 : T.blinkL;
+  S.blinkR = blinking ? 1 : T.blinkR;
+  const key = S.expr + S.eyeLvl + S.blinkL + S.blinkR;
   if (key !== lastKey) { lastKey = key; moved = true; }
   // imagem animada troca de quadro: força o redesenho só quando o quadro realmente muda
   let asig = null;
@@ -1355,7 +1421,7 @@ function render(now) {
       drawMs += (performance.now() - t0 - drawMs) * 0.2;
     }
   }
-  if (spOn && ((spPending && now - lastSp >= 33) || now - lastSp >= 1000)) { lastSp = now; spPending = false; sendSpout(); }
+  if (spOn && ((spPending && now - lastSp >= 41) || now - lastSp >= 1000)) { lastSp = now; spPending = false; sendSpout(); }
 }
 // desenha na resolução real da tela (até 2×) para o avatar não ficar borrado em telas com escala
 function fitStage() {
@@ -1369,7 +1435,7 @@ new ResizeObserver(fitStage).observe(cv.parentElement);
 addEventListener('resize', fitStage);
 // requestAnimationFrame para quando a janela é minimizada. Um Worker bate no mesmo ritmo e assume o desenho
 // (e, por consequência, o envio do Spout) e o rastreio enquanto o rAF estiver parado.
-function activeLoop() { return running || spOn || mic.on || !!train.exp; }
+function activeLoop() { return running || spOn || mic.on || !!train.exp || !!demo; }
 function raf(t) {
   lastRaf = performance.now();
   requestAnimationFrame(raf);
@@ -1378,6 +1444,8 @@ function raf(t) {
 function onTick() {
   if (!activeLoop()) return;
   const now = performance.now();
+  // sem Spout, a janela escondida não tem saída visível: não gasta rastreio nem desenho
+  if (document.hidden && !spOn) return;
   // visível: o rAF desenha. Escondido (ou rAF travado): o Worker assume.
   if (document.hidden || now - lastRaf > 100) render(now);
   trackTick();
@@ -1965,6 +2033,16 @@ if (window.desktop && window.desktop.onImages) window.desktop.onImages(files => 
 });
 $('start').onclick = () => running ? stop() : start();
 $('calib').onclick = () => startCalib(false);
+$('test25').onclick = () => {
+  if (demo) return;
+  if (!list.length) { $('test25Msg').textContent = 'Importe uma imagem do avatar primeiro (aba Imagens).'; return; }
+  if (avatarHidden) { avatarHidden = false; updateBadges(); }
+  demo = {t0: performance.now(), dur: 3200};
+  $('test25Msg').textContent = 'Testando o movimento 2.5D…';
+  dirty = true; ensureTicker();
+  setTimeout(() => { if (!demo) $('test25Msg').textContent = 'Teste concluído. Ajuste a intensidade, a respiração e a mola conforme o seu gosto.'; }, 3400);
+};
+$('guide25').onclick = () => window.open('https://github.com/nieloncardoso/mini-vtuber/blob/main/GUIA-2.5D.md', '_blank');
 $('eco').onclick = () => {
   const set = (id, v) => {
     const e = $(id), cur = e.type === 'checkbox' ? e.checked : e.value;
