@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Montar rosto articulado</title>
+<style>
+:root{--ink:#10111c;--panel:#181a2a;--raise:#232640;--line:#34385c;--text:#eef0fc;--mute:#9a9fc6;--lilac:#a99bff;--mint:#52f0c4;--rose:#ff6b8b}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ink);color:var(--text);font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font:600 20px/1 "Bahnschrift","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;margin:0}
+header small{color:var(--mute)}
+.wrap{display:grid;grid-template-columns:1fr 390px;gap:20px;max-width:1320px;margin:0 auto;padding:16px 20px 40px}
+@media(max-width:980px){.wrap{grid-template-columns:1fr}}
+button,input{font:inherit;color:var(--text)}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--lilac);outline-offset:2px}
+.btn{display:inline-block;background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:9px 14px}
+.btn:hover{border-color:var(--lilac)}
+.btn.primary{background:var(--lilac);border-color:var(--lilac);color:#17143a;font-weight:600}
+.btn:disabled{opacity:.4;cursor:default}
+.chip{background:var(--raise);border:1px solid var(--line);border-radius:99px;padding:6px 14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--lilac);border-color:var(--lilac);color:#17143a;font-weight:600}
+.vh{position:fixed;left:-9999px}
+.hint{color:var(--mute);font-size:12.5px;margin:8px 0}
+h2{font:600 13px "Bahnschrift","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;color:var(--mute);margin:18px 0 6px}
+.stage{min-height:420px;border-radius:14px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;
+ background:repeating-conic-gradient(#262a45 0 25%,#1d2038 0 50%) 0 0/16px 16px}
+.stage.over{outline:2px dashed var(--lilac)}
+.stage canvas{max-width:100%;max-height:62vh}
+.empty{position:absolute;color:var(--mute);text-align:center;padding:24px;max-width:360px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:6px 16px 16px;align-self:start}
+.drop{display:block;border:1.5px dashed var(--line);border-radius:14px;padding:16px;text-align:center;color:var(--mute);cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--lilac);color:var(--text)}
+.drop b{display:block;color:var(--text);font:600 15px "Bahnschrift","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;margin-bottom:2px}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.slot{display:block;width:100%;min-width:0;background:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px;text-align:left;cursor:pointer;color:var(--text)}
+.slot:hover{border-color:var(--lilac)}
+.slot.on{border-color:var(--mint)}
+.slot.wide{grid-column:span 2}
+.slot .th{height:52px;border-radius:6px;display:flex;align-items:center;justify-content:center;overflow:hidden;
+ background:repeating-conic-gradient(#262a45 0 25%,#1d2038 0 50%) 0 0/10px 10px;color:var(--mute);font-size:11px}
+.slot .th img{max-width:100%;max-height:52px;width:auto;height:auto}
+.slot b{display:block;font-size:12px;margin-top:5px;line-height:1.2;overflow-wrap:anywhere}
+.slot small{display:block;color:var(--mute);font-size:10.5px;line-height:1.25;margin-top:1px}
+.slot .nm{color:var(--mute);font-size:9.5px;line-height:1.2;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot.on .nm{color:var(--mint)}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;color:var(--text);font-weight:600}
+details ol{padding-left:20px;color:var(--mute);font-size:12.5px}
+details li{margin:5px 0}
+code{background:var(--ink);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:11.5px}
+.msg{min-height:18px}
+.msg.bad{color:var(--rose)}
+.msg.good{color:var(--mint)}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Montar rosto articulado</h1><small>Uma base sem olhos/boca + PNGs separados. Sem marcações: tudo se alinha pelo tamanho da tela.</small></div>
+</header>
+<div class="wrap">
+  <main>
+    <div class="stage" id="stage">
+      <canvas id="pv" width="320" height="420" hidden aria-label="Prévia do rosto articulado"></canvas>
+      <div class="empty" id="pvEmpty">Escolha a <b>base</b> e as peças ao lado para ver a prévia piscando, olhando e falando.</div>
+    </div>
+    <div class="tools">
+      <button class="chip" id="tGaze" aria-pressed="true">Olhar</button>
+      <button class="chip" id="tBlink" aria-pressed="true">Piscar</button>
+      <button class="chip" id="tTalk" aria-pressed="true">Falar</button>
+      <span class="hint" id="pvHint" style="margin:0"></span>
+    </div>
+    <div class="tools">
+      <button class="btn primary" id="send" disabled>Enviar para o Mini VTuber</button>
+      <button class="btn" id="clear">Limpar tudo</button>
+      <span class="hint msg" id="msg" style="margin:0"></span>
+    </div>
+    <details open>
+      <summary>Como desenhar e exportar</summary>
+      <ol>
+        <li>Desenhe o avatar inteiro em uma tela, mas deixe a área dos olhos e da boca <b>sem desenho</b> (só a pele). Essa é a <b>base</b>.</li>
+        <li>Na mesma tela e no mesmo lugar do rosto, desenhe cada olho aberto e fechado, e a boca fechada/meia/aberta, em camadas separadas.</li>
+        <li>Esconda as outras camadas e exporte cada uma como <b>PNG com transparência</b>, mantendo o tamanho total da tela. Não recorte a peça.</li>
+        <li>Arraste todos os PNGs aqui. O app reconhece pelo nome; se algum não encaixar, clique no espaço correspondente e escolha o arquivo.</li>
+      </ol>
+      <p class="hint">Nomes que funcionam: <code>base.png</code>, <code>olho-esquerdo-aberto.png</code>, <code>olho-esquerdo-fechado.png</code>, <code>olho-direito-aberto.png</code>, <code>olho-direito-fechado.png</code>, <code>boca-fechada.png</code>, <code>boca-meia.png</code>, <code>boca-aberta.png</code>. O “meio” é opcional.</p>
+      <p class="hint">O olho inteiro se desloca alguns pixels para olhar para os lados; a boca troca de imagem conforme a voz. O resto do avatar fica parado.</p>
+    </details>
+  </main>
+  <aside>
+    <h2>Peças</h2>
+    <label class="drop" id="drop" for="files"><b>Arraste os PNGs aqui</b>ou clique para escolher todos de uma vez</label>
+    <input type="file" id="files" accept="image/*" multiple class="vh">
+    <input type="file" id="one" accept="image/*" class="vh">
+    <p class="hint" id="dropMsg">Todas as peças precisam ter a mesma tela da base. Escolha a base primeiro.</p>
+    <div class="slots" id="slots"></div>
+    <button class="btn" id="clear2" style="width:100%;margin-top:10px">Limpar peças</button>
+  </aside>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const SLOTS = [
+  {k:'base', label:'Base', hint:'avatar sem olhos e sem boca', wide:true},
+  {k:'e1_aberto', label:'Olho esq. aberto', hint:'normal'},
+  {k:'e1_meio', label:'Olho esq. meio', hint:'opcional'},
+  {k:'e1_fechado', label:'Olho esq. fechado', hint:'piscada'},
+  {k:'e2_aberto', label:'Olho dir. aberto', hint:'normal'},
+  {k:'e2_meio', label:'Olho dir. meio', hint:'opcional'},
+  {k:'e2_fechado', label:'Olho dir. fechado', hint:'piscada'},
+  {k:'m_fechada', label:'Boca fechada', hint:'neutra'},
+  {k:'m_meia', label:'Boca meia', hint:'opcional'},
+  {k:'m_aberta', label:'Boca aberta', hint:'fala'}
+];
+const D = {};
+let baseW = 0, baseH = 0, pickK = null;
+let pvRAF = 0, pvT0 = 0, pvLast = 0, pvK = 1;
+let doGaze = true, doBlink = true, doTalk = true;
+
+function msg(t, kind) { const e = $('msg'); e.textContent = t || ''; e.className = 'hint msg' + (kind ? ' ' + kind : ''); }
+const norm = n => String(n).replace(/\.[^.]+$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function classify(name) {
+  const n = norm(name);
+  const mouth = /boca|mouth|labio/.test(n), eye = /olho|olhos|eye|eyes|iris|pupila/.test(n);
+  if (!mouth && !eye && /(^| )base( |$)|corpo|cabeca|cabelo|avatar|boneco|personagem|rosto/.test(n)) return 'base';
+  if (!mouth && !eye) return null;
+  const closed = /fechad|closed|blink|piscad|piscando|dorm/.test(n);
+  const half = /mei[oa]|half|semi|mid/.test(n);
+  const open = /abert|open|normal|neutr/.test(n);
+  if (mouth) return closed ? 'm_fechada' : half ? 'm_meia' : open ? 'm_aberta' : 'm_fechada';
+  const left = /(^| )(esq|esquerda|esquerdo|left|e1|l)( |$)|olho ?1|eye ?1/.test(n);
+  const right = /(^| )(dir|direita|direito|right|e2|r)( |$)|olho ?2|eye ?2/.test(n);
+  if (!left && !right) return null;
+  const side = left ? 'e1' : 'e2';
+  return side + '_' + (closed ? 'fechado' : half ? 'meio' : 'aberto');
+}
+
+function alphaBox(bmp) {
+  const k = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
+  const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(bmp, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (d[(y * w + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < x0) return {x: 0, y: 0, w: bmp.width, h: bmp.height};
+  return {x: x0 / k, y: y0 / k, w: (x1 - x0 + 1) / k, h: (y1 - y0 + 1) / k};
+}
+function gazeFor(side) {
+  const e = D[side + '_aberto'] || D[side + '_fechado'] || D[side + '_meio'];
+  if (!e) return {x: 2, y: 1};
+  const b = e.box || alphaBox(e.bmp);
+  return {x: Math.max(2, Math.round(b.w * .07)), y: Math.max(1, Math.round(b.h * .05))};
+}
+function sameCanvas(bmp) {
+  if (!baseW) return false;
+  if (bmp.width === baseW && bmp.height === baseH) return true;
+  const a = bmp.width / bmp.height, b = baseW / baseH;
+  return Math.abs(a - b) < .004;
+}
+async function toBase(bmp) {
+  if (bmp.width === baseW && bmp.height === baseH) return bmp;
+  const c = document.createElement('canvas'); c.width = baseW; c.height = baseH;
+  c.getContext('2d').drawImage(bmp, 0, 0, baseW, baseH);
+  return createImageBitmap(c);
+}
+function thumbURL(bmp, full) {
+  const box = full ? {x: 0, y: 0, w: bmp.width, h: bmp.height} : alphaBox(bmp);
+  const c = document.createElement('canvas'); c.width = 140; c.height = 64;
+  const g = c.getContext('2d');
+  const k = Math.min(140 / box.w, 64 / box.h);
+  const w = Math.max(1, box.w * k), h = Math.max(1, box.h * k);
+  g.drawImage(bmp, box.x, box.y, box.w, box.h, (140 - w) / 2, (64 - h) / 2, w, h);
+  return c.toDataURL('image/png');
+}
+function buildSlots() {
+  const box = $('slots');
+  for (const s of SLOTS) {
+    const el = document.createElement('div');
+    el.className = 'slot' + (s.wide ? ' wide' : '');
+    el.dataset.k = s.k; el.tabIndex = 0;
+    el.innerHTML = '<div class="th">sem peça</div><b>' + s.label + '</b><small>' + s.hint + '</small><div class="nm"></div>';
+    el.onclick = () => { pickK = s.k; $('one').value = ''; $('one').click(); };
+    el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } };
+    box.appendChild(el);
+  }
+}
+function paintSlot(k) {
+  const el = $('slots').querySelector('.slot[data-k="' + k + '"]');
+  if (!el) return;
+  const d = D[k];
+  el.classList.toggle('on', !!d);
+  el.querySelector('.th').innerHTML = d ? '<img alt="" src="' + thumbURL(d.bmp, k === 'base') + '">' : 'sem peça';
+  el.querySelector('.nm').textContent = d ? d.name : '';
+}
+function paintAll() { for (const s of SLOTS) paintSlot(s.k); }
+async function setSlot(k, file) {
+  if (!file || !file.type.startsWith('image/')) return false;
+  let bmp;
+  try { bmp = await createImageBitmap(file); }
+  catch (e) { msg('Não consegui abrir ' + file.name + '. Use um PNG válido.'); return false; }
+  if (k === 'base') {
+    const changed = baseW && (bmp.width !== baseW || bmp.height !== baseH);
+    if (changed) for (const key of Object.keys(D)) if (key !== 'base') delete D[key];
+    baseW = bmp.width; baseH = bmp.height;
+    D.base = {bmp, name: file.name, box: {x: 0, y: 0, w: baseW, h: baseH}};
+    if (changed) msg('Base trocada: as peças antigas foram limpas.', 'good');
+  } else {
+    if (!D.base) { msg('Escolha a base primeiro (o avatar sem olhos e sem boca).', 'bad'); return false; }
+    if (!sameCanvas(bmp)) { msg('A peça ' + file.name + ' precisa ter a mesma tela da base (' + baseW + ' × ' + baseH + '). Exporte sem recortar.', 'bad'); return false; }
+    if (bmp.width !== baseW || bmp.height !== baseH) bmp = await toBase(bmp);
+    D[k] = {bmp, name: file.name, box: alphaBox(bmp)};
+  }
+  paintAll(); startPreview(); updateSend();
+  return true;
+}
+async function assignMany(files) {
+  let arr = [...files].filter(f => f.type.startsWith('image/'));
+  if (!arr.length) { msg('Nenhum PNG encontrado. Arraste os arquivos de imagem.', 'bad'); return; }
+  arr.sort((a, b) => (classify(a.name) === 'base' ? 0 : 1) - (classify(b.name) === 'base' ? 0 : 1));
+  // base sem nome reconhecido: usa o primeiro arquivo que não parece olho nem boca
+  if (!D.base && !arr.some(f => classify(f.name) === 'base')) {
+    const cand = arr.find(f => !classify(f.name));
+    if (cand && await setSlot('base', cand)) arr = arr.filter(f => f !== cand);
+  }
+  const bad = [];
+  for (const f of arr) {
+    const k = classify(f.name);
+    if (!k) { bad.push(f.name); continue; }
+    if (D[k]) { bad.push(f.name + ' (já tem peça nesse lugar)'); continue; }
+    const ok = await setSlot(k, f);
+    if (!ok && !D[k]) bad.push(f.name);
+  }
+  paintAll(); startPreview(); updateSend();
+  if (bad.length) msg('Não encaixei: ' + bad.join(', ') + '. Clique no espaço certo e escolha o arquivo.', 'bad');
+  else msg(arr.length + ' peça(s) encaixada(s).', 'good');
+}
+function clearAll() {
+  for (const k of Object.keys(D)) delete D[k];
+  baseW = baseH = 0; pvK = 1;
+  paintAll(); $('pv').hidden = true; $('pvEmpty').hidden = false;
+  $('pvHint').textContent = ''; updateSend(); msg('Peças limpas.');
+}
+function startPreview() {
+  const pv = $('pv');
+  if (!D.base) { pv.hidden = true; $('pvEmpty').hidden = false; return; }
+  const k = Math.min(420 / baseW, 520 / baseH, 1);
+  pv.width = Math.max(1, Math.round(baseW * k));
+  pv.height = Math.max(1, Math.round(baseH * k));
+  pvK = pv.width / baseW;
+  pv.hidden = false; $('pvEmpty').hidden = true;
+  pvT0 = pvLast = performance.now();
+  if (!pvRAF) pvRAF = requestAnimationFrame(pvLoop);
+}
+function pvLoop(now) {
+  pvRAF = requestAnimationFrame(pvLoop);
+  if (now - pvLast < 33) return;
+  pvLast = now;
+  drawPreview(now);
+}
+function drawPreview(now) {
+  const pv = $('pv'), g = pv.getContext('2d');
+  if (!D.base) return;
+  g.clearRect(0, 0, pv.width, pv.height);
+  g.drawImage(D.base.bmp, 0, 0, pv.width, pv.height);
+  const t = now - pvT0;
+  let e = 'aberto';
+  if (doBlink) {
+    const b = t % 3400;
+    e = b < 70 ? 'meio' : b < 190 ? 'fechado' : b < 260 ? 'meio' : 'aberto';
+  }
+  const gx = doGaze ? Math.sin(t / 1100) * .9 : 0, gy = doGaze ? Math.cos(t / 1500) * .7 : 0;
+  for (const side of ['e1', 'e2']) {
+    const st = D[side + '_' + e] || D[side + '_aberto'];
+    if (!st) continue;
+    const gz = gazeFor(side);
+    const ox = e === 'fechado' ? 0 : gx * gz.x * pvK;
+    const oy = e === 'fechado' ? 0 : gy * gz.y * pvK;
+    g.drawImage(st.bmp, ox, oy, pv.width, pv.height);
+  }
+  let m = 'fechada';
+  if (doTalk) {
+    const q = t % 520;
+    m = q < 150 ? 'aberta' : q < 240 ? 'meia' : q < 310 ? 'aberta' : 'fechada';
+  }
+  const mo = D['m_' + (m === 'aberta' ? 'aberta' : m === 'meia' ? 'meia' : 'fechada')];
+  if (mo) g.drawImage(mo.bmp, 0, 0, pv.width, pv.height);
+}
+function updateSend() {
+  const need = ['base', 'e1_aberto', 'e1_fechado', 'e2_aberto', 'e2_fechado', 'm_fechada', 'm_aberta'];
+  const missing = need.filter(k => !D[k]);
+  $('send').disabled = missing.length > 0;
+  if (D.base) {
+    $('pvHint').textContent = missing.length ? 'Falta: ' + missing.map(k => (SLOTS.find(s => s.k === k) || {}).label || k).join(', ') : 'Pronto. A prévia usa as peças reais.';
+  } else $('pvHint').textContent = '';
+}
+async function bmpBlob(bmp) {
+  const c = document.createElement('canvas'); c.width = baseW; c.height = baseH;
+  c.getContext('2d').drawImage(bmp, 0, 0, baseW, baseH);
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+async function sendRig() {
+  if (!window.desktop || !window.desktop.sendImages) { msg('Abra esta janela pelo Mini VTuber para enviar.', 'bad'); return; }
+  const need = ['base', 'e1_aberto', 'e1_fechado', 'e2_aberto', 'e2_fechado', 'm_fechada', 'm_aberta'];
+  const missing = need.filter(k => !D[k]);
+  if (missing.length) { msg('Faltam peças: ' + missing.join(', '), 'bad'); return; }
+  $('send').disabled = true; msg('Enviando…');
+  try {
+    const files = [], meta = {slug: 'rosto', expr: 'neutro', w: baseW, h: baseH};
+    const crop = {x: 0, y: 0, w: baseW, h: baseH};
+    const add = async (name, k, rig) => {
+      const b = await bmpBlob(D[k].bmp);
+      files.push({name, data: new Uint8Array(await b.arrayBuffer()), rig});
+    };
+    await add('rig_rosto_base.png', 'base', {...meta, kind: 'base'});
+    for (const side of ['e1', 'e2']) {
+      const gaze = gazeFor(side);
+      for (const st of ['aberto', 'meio', 'fechado']) {
+        const k = side + '_' + st; if (!D[k]) continue;
+        await add('rig_rosto_' + side + '_' + st + '.png', k, {...meta, kind: 'eye', side, state: st, crop, gaze});
+      }
+    }
+    for (const st of ['fechada', 'meia', 'aberta']) {
+      const k = 'm_' + st; if (!D[k]) continue;
+      await add('rig_rosto_m_' + st + '.png', k, {...meta, kind: 'mouth', state: st, crop});
+    }
+    window.desktop.sendImages(files);
+    msg('Rosto enviado para o Mini VTuber. Pode fechar esta janela ou trocar as peças.', 'good');
+  } catch (e) { msg('Erro ao enviar: ' + ((e && e.message) || e), 'bad'); }
+  finally { updateSend(); }
+}
+
+buildSlots(); paintAll(); updateSend();
+$('files').onchange = e => { const f = [...e.target.files]; e.target.value = ''; assignMany(f); };
+$('one').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f && pickK) setSlot(pickK, f); };
+['dragenter', 'dragover'].forEach(ev => $('stage').addEventListener(ev, e => { e.preventDefault(); $('stage').classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => $('stage').addEventListener(ev, e => { e.preventDefault(); $('stage').classList.remove('over'); }));
+$('stage').addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) assignMany(e.dataTransfer.files); });
+$('drop').addEventListener('dragover', e => e.preventDefault());
+$('drop').addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer && e.dataTransfer.files.length) assignMany(e.dataTransfer.files); });
+[$('tGaze'), $('tBlink'), $('tTalk')].forEach(b => b.onclick = () => {
+  const on = b.getAttribute('aria-pressed') !== 'true';
+  b.setAttribute('aria-pressed', String(on));
+  if (b.id === 'tGaze') doGaze = on;
+  if (b.id === 'tBlink') doBlink = on;
+  if (b.id === 'tTalk') doTalk = on;
+  pvT0 = performance.now();
+});
+$('clear').onclick = clearAll; $('clear2').onclick = clearAll;
+$('send').onclick = sendRig;
+</script>
+</body>
+</html>

@@ -5,7 +5,7 @@
 <h1 align="center">Mini VTuber</h1>
 
 <p align="center">
-  Avatar VTuber em PNG com <b>rastreio facial leve</b>, <b>movimento 2.5D</b> e <b>conversor de estados</b>.<br>
+  Avatar VTuber em PNG com <b>rastreio facial leve</b>, <b>movimento 2.5D</b>, <b>rosto articulado</b> e <b>conversor de estados</b>.<br>
   Windows com Spout2 · Linux com captura de janela + chroma key.
 </p>
 
@@ -13,7 +13,7 @@
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%2F11-0078D4?logo=windows&logoColor=white">
   <img alt="Linux" src="https://img.shields.io/badge/Linux-x64-FCC624?logo=linux&logoColor=black">
   <img alt="Electron" src="https://img.shields.io/badge/Electron-44-47848F?logo=electron&logoColor=white">
-  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.7.1-7C3AED">
+  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.8.0-7C3AED">
 </p>
 
 ## O que é
@@ -27,6 +27,7 @@ Foi feito para ser leve: roda em PC modesto, funciona offline e tem um **modo ec
 - **Rastreio facial offline** com MediaPipe **Face Landmarker** (novo, mais preciso) e **Face Mesh** clássico como reserva leve.
 - **Estabilização One Euro**: reduz o tremor com o rosto parado sem atrasar movimentos rápidos.
 - **Movimento 2.5D**: a imagem vira uma malha WebGL e ganha parallax, respiração e balanço de cabelo/roupa com atraso. Aceita **camadas** (chapéu, óculos, cabelo) com profundidade própria. Guia completo em **[GUIA-2.5D.md](GUIA-2.5D.md)**.
+- **Rosto articulado por arquivos separados**: uma base sem olhos/boca + dois olhos + boca em PNGs. O corpo fica parado e só os olhos e a boca se movem. Monte pela aba **Rosto**, sem marcar regiões. Guia em **[GUIA-ROSTO.md](GUIA-ROSTO.md)**.
 - **Piscada automática**: fecha os olhos de vez em quando no rosto neutro, usando a sua imagem de olhos fechados. Dá para desligar em Ajustes.
 - **Conversor de estados**: gera olhos e bocas a partir de um único PNG.
 - **Expressões**: feliz, surpreso, bravo, triste, piscadinha, beijinho e medo, com treino do seu próprio jeito de fazer cada cara.
@@ -44,12 +45,12 @@ Os arquivos prontos ficam na aba **[Releases](https://github.com/nieloncardoso/m
 
 | Sistema | Arquivo | Como usar |
 |---|---|---|
-| Windows | `MiniVTuber-instalador-1.7.1.exe` | Instala e cria atalho no menu Iniciar |
-| Windows | `MiniVTuber-portatil-1.7.1.exe` | Roda direto, sem instalar |
-| Linux | `MiniVTuber-1.7.1-linux.AppImage` | `chmod +x` e execute |
-| Linux | `MiniVTuber-1.7.1-linux.deb` | `sudo apt install ./MiniVTuber-1.7.1-linux.deb` |
+| Windows | `MiniVTuber-instalador-1.8.0.exe` | Instala e cria atalho no menu Iniciar |
+| Windows | `MiniVTuber-portatil-1.8.0.exe` | Roda direto, sem instalar |
+| Linux | `MiniVTuber-1.8.0-linux.AppImage` | `chmod +x` e execute |
+| Linux | `MiniVTuber-1.8.0-linux.deb` | `sudo apt install ./MiniVTuber-1.8.0-linux.deb` |
 
-> **Linux pendente de teste:** os pacotes AppImage e `.deb` da 1.7.1 foram gerados pelo GitHub Actions, mas ainda não foram testados numa máquina Linux real (X11 e Wayland). O Windows 1.7.1 foi testado. Se o Linux der algum problema, abra uma [issue](https://github.com/nieloncardoso/mini-vtuber/issues).
+> **Linux pendente de teste:** os pacotes AppImage e `.deb` da 1.8.0 foram gerados pelo GitHub Actions, mas ainda não foram testados numa máquina Linux real (X11 e Wayland). O Windows 1.8.0 foi testado. Se o Linux der algum problema, abra uma [issue](https://github.com/nieloncardoso/mini-vtuber/issues).
 
 > Se a Release ainda não estiver publicada, use a seção **Gerar os executáveis** abaixo.
 
@@ -71,6 +72,8 @@ O 2.5D usa as imagens que você já tem, sem modelo 3D. O passo a passo da arte,
 2. Para chapéu, óculos ou cabelo, exporte uma camada **do mesmo tamanho e alinhada** ao avatar.
 3. Importe tudo em **Imagens** e marque a camada com **Usar como camada**.
 4. Em **Ajustes → Movimento 2.5D**, clique em **Testar movimento** e ajuste intensidade, mola e malha.
+
+Para olhos e boca separados, prepare a **base sem olhos/boca**, dois olhos (aberto/fechado) e a boca (fechada/aberta), todos na mesma tela. Monte na aba **Rosto**; o passo a passo está em **[GUIA-ROSTO.md](GUIA-ROSTO.md)**.
 
 ## Usar na OBS
 
@@ -123,8 +126,8 @@ npm run dist:win
 
 Saída em `dist\`:
 
-- `MiniVTuber-instalador-1.7.1.exe`
-- `MiniVTuber-portatil-1.7.1.exe`
+- `MiniVTuber-instalador-1.8.0.exe`
+- `MiniVTuber-portatil-1.8.0.exe`
 
 ### Linux
 
@@ -144,20 +147,20 @@ npm run dist:linux
 
 Saída em `dist/`:
 
-- `MiniVTuber-1.7.1-linux.AppImage`
-- `MiniVTuber-1.7.1-linux.deb`
+- `MiniVTuber-1.8.0-linux.AppImage`
+- `MiniVTuber-1.8.0-linux.deb`
 
 Se o AppImage não abrir por falta de FUSE:
 
 ```bash
-chmod +x MiniVTuber-1.7.1-linux.AppImage
-./MiniVTuber-1.7.1-linux.AppImage --appimage-extract-and-run
+chmod +x MiniVTuber-1.8.0-linux.AppImage
+./MiniVTuber-1.8.0-linux.AppImage --appimage-extract-and-run
 ```
 
 Se aparecer erro de **sandbox** (comum no Ubuntu 24.04 e no Mint 22), prefira o `.deb` ou rode:
 
 ```bash
-./MiniVTuber-1.7.1-linux.AppImage --no-sandbox
+./MiniVTuber-1.8.0-linux.AppImage --no-sandbox
 ```
 
 ### As duas versões pelo GitHub Actions
@@ -165,7 +168,7 @@ Se aparecer erro de **sandbox** (comum no Ubuntu 24.04 e no Mint 22), prefira o 
 O workflow `.github/workflows/build.yml` monta Windows e Linux:
 
 - **Manual:** aba **Actions → Gerar Windows e Linux → Run workflow**.
-- **Por tag:** crie e envie uma tag `v1.7.1`; os arquivos vão para uma Release automaticamente.
+- **Por tag:** crie e envie uma tag `v1.8.0`; os arquivos vão para uma Release automaticamente.
 
 ## Estrutura
 
@@ -175,7 +178,8 @@ O workflow `.github/workflows/build.yml` monta Windows e Linux:
 | `preload.js` | Ponte segura entre a página e o app (inclui a plataforma) |
 | `spout.js` | Saída Spout2 (módulo nativo `@napolab/texture-bridge-core`, só Windows) |
 | `spout-preload.js`, `app/spout-out.html` | Janela invisível que entrega a textura da GPU ao Spout |
-| `app/index.html` | Mini VTuber (rastreio, 2.5D, expressões, microfone, OBS) |
+| `app/index.html` | Mini VTuber (rastreio, 2.5D, expressões, rosto articulado, microfone, OBS) |
+| `app/rosto.html` | Montador do rosto articulado (base + olhos + boca) |
 | `app/conversor.html` | Conversor de estados |
 | `app/vendor/mediapipe/` | Rastreador facial clássico offline (MediaPipe Face Mesh) |
 | `app/vendor/vision/` | Face Landmarker offline (MediaPipe Tasks Vision + modelo `.task`) |
@@ -183,12 +187,13 @@ O workflow `.github/workflows/build.yml` monta Windows e Linux:
 | `build/icon.png` | Ícone do app |
 | `docs/preview.png` | Captura usada neste README |
 | `GUIA-2.5D.md` | Tutorial de arte e ajustes do movimento 2.5D |
+| `GUIA-ROSTO.md` | Tutorial do rosto articulado por arquivos separados |
 | `GUIA-LIVE2D.md` | Caminho para um modelo Live2D rigado |
 | `construir-exe.bat` | Gera os `.exe` no Windows |
 | `construir-linux.sh` | Gera AppImage/.deb no Linux |
 | `.github/workflows/build.yml` | Monta as duas versões no GitHub Actions |
 
-O manual completo, com todos os ajustes e soluções de problemas, está em **[LEIA-ME.md](LEIA-ME.md)**. O guia do avatar 2.5D está em **[GUIA-2.5D.md](GUIA-2.5D.md)**. O caminho para um modelo Live2D está em **[GUIA-LIVE2D.md](GUIA-LIVE2D.md)**.
+O manual completo, com todos os ajustes e soluções de problemas, está em **[LEIA-ME.md](LEIA-ME.md)**. O guia do avatar 2.5D está em **[GUIA-2.5D.md](GUIA-2.5D.md)**. O guia do rosto articulado está em **[GUIA-ROSTO.md](GUIA-ROSTO.md)**. O caminho para um modelo Live2D está em **[GUIA-LIVE2D.md](GUIA-LIVE2D.md)**.
 
 ## Limitações e notas
 

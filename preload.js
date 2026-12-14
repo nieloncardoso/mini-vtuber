@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('desktop', {
   platform: process.platform,
   onShortcut: cb => ipcRenderer.on('shortcut', (_e, n) => cb(n)),
   openConverter: () => ipcRenderer.send('open-converter'),
+  openRigEditor: () => ipcRenderer.send('open-rig-editor'),
   sendImages: files => ipcRenderer.send('images-from-converter', files),
   onImages: cb => ipcRenderer.on('images', (_e, files) => cb(files)),
   getWin: () => ipcRenderer.invoke('win:get'),

@@ -253,6 +253,7 @@ summary{cursor:pointer}
   <div class="tabs" role="tablist">
     <button role="tab" id="t-live" aria-selected="true" aria-controls="p-live">Ao vivo</button>
     <button role="tab" id="t-imgs" aria-selected="false" aria-controls="p-imgs">Imagens</button>
+    <button role="tab" id="t-rig" aria-selected="false" aria-controls="p-rig">Rosto</button>
     <button role="tab" id="t-set" aria-selected="false" aria-controls="p-set">Ajustes</button>
   </div>
   <div class="panes">
@@ -291,7 +292,7 @@ summary{cursor:pointer}
     </section>
     <section id="p-imgs" role="tabpanel" hidden>
       <label class="drop" id="drop" for="files"><b>Solte seus PNGs aqui</b>ou clique para escolher (todos de uma vez)</label>
-      <input type="file" id="files" accept="image/*" multiple class="vh">
+      <input type="file" id="files" accept="image/*,.json" multiple class="vh">
       <div class="row2" style="margin-top:12px"><button class="btn" id="wiz">Classificar todas</button><button class="btn" id="clear">Remover todas</button></div>
       <button class="btn" id="openConv" style="width:100%;margin-top:8px">Gerar olhos e bocas a partir de 1 PNG</button>
       <div class="row2" style="margin-top:8px"><button class="btn" id="bkExp">Exportar backup</button><button class="btn" id="bkImp">Importar backup</button></div>
@@ -306,7 +307,27 @@ summary{cursor:pointer}
       <div class="grid" id="imgList"></div>
       <p class="hint">Para usar um acessório (chapéu, óculos, cabelo), abra a imagem e marque <b>Usar como camada</b>. O PNG da camada deve ter o mesmo tamanho e alinhamento do avatar.</p>
       <p class="hint" id="imgNote" hidden>O armazenamento do navegador não está disponível: as imagens não ficarão salvas ao fechar.</p>
-      <p class="hint" id="emptyImgs">Nenhuma imagem ainda. Sem imagens, o app mostra um avatar de exemplo. Clique numa imagem depois para corrigir a marcação.</p>
+      <p class="hint" id="emptyImgs">Nenhuma imagem ainda. Sem imagens, o app mostra um avatar de exemplo (ou o rosto articulado, se estiver montado). Clique numa imagem depois para corrigir a marcação.</p>
+    </section>
+    <section id="p-rig" role="tabpanel" hidden>
+      <div class="card">
+        <b>Rosto articulado</b>
+        <p class="hint" id="rigStatus">Nenhum rosto montado ainda.</p>
+      </div>
+      <button class="btn primary" id="rigOpen" style="width:100%">Montar / trocar peças</button>
+      <label class="sw"><span>Mover só os olhos e a boca</span><input type="checkbox" id="rigOn"><i></i></label>
+      <p class="hint">O corpo, o cabelo e as peças ficam parados. Os olhos se deslocam para olhar e a boca troca conforme a sua voz.</p>
+      <div class="row2" style="margin:8px 0 4px"><button class="btn" id="rigTest">Testar no avatar</button><button class="btn" id="rigGuide">Guia do rosto</button><button class="btn" id="rigClear">Remover</button></div>
+      <p class="hint" id="rigMsg"></p>
+      <details><summary>Como separar as peças</summary>
+        <ol style="padding-left:20px">
+          <li>Desenhe a base <b>sem olhos e sem boca</b> (só a pele nesses lugares).</li>
+          <li>Na mesma tela, desenhe cada olho aberto/fechado e a boca fechada/meia/aberta em camadas separadas.</li>
+          <li>Exporte cada camada como PNG transparente, <b>sem recortar</b>, mantendo o tamanho total.</li>
+          <li>Clique em “Montar / trocar peças” e encaixe os arquivos. Eles se alinham pelo tamanho da tela.</li>
+        </ol>
+        <p class="hint">A base também pode ser o seu avatar atual, desde que os olhos e a boca sejam apagados e as peças sejam desenhadas por cima, no mesmo lugar.</p>
+      </details>
     </section>
     <section id="p-set" role="tabpanel" hidden>
       <h2>Câmera</h2>
@@ -454,7 +475,7 @@ const list = [];
 let db = null, dirty = true, forced = null, detected = 'neutro', cand = 'neutro', cnt = 0, avatarHidden = false;
 let mesh = null, mp2 = null, trackerMode = 'classic', running = false, busy = false, lastT = 0, lastFaceT = 0, avg = 15, face = true, lostAt = 0, lastResAt = 0, lastSeen = 0, faceRun = 0, fcount = 0;
 let rs = null, N = null, calib = null, cA = false, cB = false, wantCam = '', wantMic = '', nextAutoCal = 0;
-let autoBlinkUntil = 0, nextBlink = 0, demo = null;
+let autoBlinkUntil = 0, nextBlink = 0, demo = null, rigDemo = null;
 const touch = () => dirty = true;
 let hudMsg = '', lastK = '', dbgV = {}, lastD = 0, lastM = 0;
 
@@ -479,7 +500,7 @@ function oeFilter(k, v, dt) {
 
 /* ---------- configurações ---------- */
 const IS_LINUX = (window.desktop && window.desktop.platform === 'linux') || /Linux/.test(navigator.userAgent);
-const IDS = ['tracker', 'fps', 'glasses', 'blink', 'mirror', 'showcam', 'auto', 'hideidle', 'hideafter', 'autocal', 'sens', 'msens', 'move', 'oneeuro', 'bg', 'imax', 'anim', 'warp', 'warpint', 'breath', 'sway', 'warpq', 'spout', 'spoutsz', 'mic', 'micmode', 'micth', 'micgain', 'hold', 'kf', 'kt', 'kb', 'ks', 'kk', 'km', 'pad', 'checkupd'];
+const IDS = ['tracker', 'fps', 'glasses', 'blink', 'mirror', 'showcam', 'auto', 'hideidle', 'hideafter', 'autocal', 'sens', 'msens', 'move', 'oneeuro', 'bg', 'imax', 'anim', 'warp', 'warpint', 'breath', 'sway', 'warpq', 'rigOn', 'spout', 'spoutsz', 'mic', 'micmode', 'micth', 'micgain', 'hold', 'kf', 'kt', 'kb', 'ks', 'kk', 'km', 'pad', 'checkupd'];
 const cfg = {};
 const DEF = {};
 for (const id of IDS) { const e = $(id); DEF[id] = e.type === 'checkbox' ? e.checked : e.value; }
@@ -501,6 +522,7 @@ IDS.forEach(id => $(id).addEventListener('input', () => {
   if (id === 'imax') reprocess();
   if (id === 'anim') reprocess();   // ligar/desligar animação precisa reler os quadros
   if (id === 'oneeuro') oeReset();
+  if (id === 'rigOn') updateRigStatus();
   if (id === 'spout' || id === 'spoutsz') applySpout();
   if (id === 'mic') (cfg.mic ? micStart() : micStop());
   if (id === 'tracker' && running) { stop(); start(); }
@@ -643,6 +665,128 @@ async function build(rec) {
   return {...rec, url, bmp, anim, ...layerInfo(rec), thumb: c.toDataURL()};
 }
 const sortList = () => list.sort((a, b) => a.name.localeCompare(b.name, 'pt', {numeric: true}));
+
+/* ---------- rosto articulado (base sem olhos/boca + peças) ---------- */
+const dataBmp = data => createImageBitmap(new Blob([data], {type: 'image/png'}));
+async function bmpURL(bmp) {
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+  c.getContext('2d').drawImage(bmp, 0, 0);
+  return c.toDataURL('image/png');
+}
+async function urlBmp(url) {
+  const img = new Image(); img.src = url;
+  await (img.decode ? img.decode() : new Promise((res, rej) => { img.onload = res; img.onerror = rej; }));
+  return createImageBitmap(img);
+}
+async function scaleRig(r) {
+  const limit = +cfg.imax || 768;
+  const k = Math.min(1, limit / Math.max(r.w, r.h));
+  if (k >= .999) return r;
+  const sc = async (bmp, w, h) => {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return createImageBitmap(c);
+  };
+  const w = Math.max(1, Math.round(r.w * k)), h = Math.max(1, Math.round(r.h * k));
+  const base = await sc(r.base.bmp, w, h);
+  const eyes = {};
+  for (const side of ['e1', 'e2']) {
+    const e = r.eyes && r.eyes[side]; if (!e) continue;
+    const c = e.crop, cw = Math.max(1, Math.round(c.w * k)), ch = Math.max(1, Math.round(c.h * k));
+    const gz = e.gaze || {x: c.w * .05, y: c.h * .04};
+    const o = {crop: {x: Math.round(c.x * k), y: Math.round(c.y * k), w: cw, h: ch}, gaze: {x: Math.max(1, Math.round(gz.x * k)), y: Math.max(1, Math.round(gz.y * k))}};
+    for (const st of ['aberto', 'meio', 'fechado']) if (e[st]) o[st] = await sc(e[st], cw, ch);
+    eyes[side] = o;
+  }
+  let mouth = null;
+  if (r.mouth) {
+    const c = r.mouth.crop, cw = Math.max(1, Math.round(c.w * k)), ch = Math.max(1, Math.round(c.h * k));
+    mouth = {crop: {x: Math.round(c.x * k), y: Math.round(c.y * k), w: cw, h: ch}};
+    for (const st of ['fechada', 'meia', 'aberta']) if (r.mouth[st]) mouth[st] = await sc(r.mouth[st], cw, ch);
+  }
+  return {slug: r.slug, expr: r.expr, w, h, base: {bmp: base, w, h}, eyes, mouth};
+}
+async function rigToJson(r) {
+  const out = {version: 2, slug: r.slug, expr: r.expr, w: r.w, h: r.h, base: await bmpURL(r.base.bmp), eyes: {}, mouth: null};
+  for (const side of ['e1', 'e2']) {
+    const e = r.eyes && r.eyes[side];
+    if (!e) continue;
+    out.eyes[side] = {crop: e.crop, gaze: e.gaze};
+    for (const st of ['aberto', 'meio', 'fechado']) if (e[st]) out.eyes[side][st] = await bmpURL(e[st]);
+  }
+  if (r.mouth) {
+    out.mouth = {crop: r.mouth.crop};
+    for (const st of ['fechada', 'meia', 'aberta']) if (r.mouth[st]) out.mouth[st] = await bmpURL(r.mouth[st]);
+  }
+  return out;
+}
+async function rigFromJson(j) {
+  const base = await urlBmp(j.base);
+  const eyes = {};
+  for (const side of ['e1', 'e2']) {
+    const e = j.eyes && j.eyes[side];
+    if (!e) continue;
+    eyes[side] = {crop: e.crop, gaze: e.gaze || {x: Math.max(2, Math.round(e.crop.w * .05)), y: Math.max(1, Math.round(e.crop.h * .04))}};
+    for (const st of ['aberto', 'meio', 'fechado']) if (e[st]) eyes[side][st] = await urlBmp(e[st]);
+  }
+  let mouth = null;
+  if (j.mouth) {
+    mouth = {crop: j.mouth.crop};
+    for (const st of ['fechada', 'meia', 'aberta']) if (j.mouth[st]) mouth[st] = await urlBmp(j.mouth[st]);
+  }
+  return scaleRig({slug: j.slug, expr: j.expr, w: j.w, h: j.h, base: {bmp: base, w: j.w, h: j.h}, eyes, mouth});
+}
+async function saveRig(r) {
+  if (!r || !db) return;
+  try {
+    const json = await rigToJson(r);
+    await idb('readwrite', s => s.put({name: '__rig__current', file: new Blob([JSON.stringify(json)], {type: 'application/json'})}));
+  } catch (e) {}
+}
+async function loadRigRec(rec) {
+  try { rig = await rigFromJson(JSON.parse(await rec.file.text())); }
+  catch (e) { rig = null; }
+}
+async function importRig(files) {
+  const meta = files && files[0] && files[0].rig;
+  if (!meta) return;
+  const out = {slug: meta.slug, expr: meta.expr || 'neutro', w: meta.w, h: meta.h, eyes: {}, mouth: null};
+  for (const f of files) {
+    const m = f.rig; if (!m) continue;
+    const b = await dataBmp(f.data);
+    if (m.kind === 'base') out.base = {bmp: b, w: m.w, h: m.h};
+    else if (m.kind === 'eye') { out.eyes[m.side] = out.eyes[m.side] || {crop: m.crop, gaze: m.gaze}; out.eyes[m.side][m.state] = b; if (m.gaze) out.eyes[m.side].gaze = m.gaze; }
+    else if (m.kind === 'mouth') { out.mouth = out.mouth || {crop: m.crop}; out.mouth[m.state] = b; }
+  }
+  if (!out.base || !out.mouth || !Object.keys(out.eyes).length) throw new Error('peças do rosto articulado incompletas');
+  for (const side of ['e1', 'e2']) {
+    const e = out.eyes[side];
+    if (e && !e.gaze) e.gaze = {x: Math.max(2, Math.round(e.crop.w * .05)), y: Math.max(1, Math.round(e.crop.h * .04))};
+  }
+  rig = await scaleRig(out);
+  await saveRig(rig);
+  cfg.rigOn = true; $('rigOn').checked = true; saveCfg();
+  updateRigStatus();
+  $('rigMsg').textContent = 'Rosto articulado pronto: olhos e boca se movem; o resto fica parado.';
+  touch();
+}
+function updateRigStatus() {
+  const has = !!(rig && rig.base && rig.base.bmp);
+  $('rigOn').disabled = !has;
+  $('rigClear').disabled = !has;
+  if (!has) {
+    $('rigStatus').textContent = 'Nenhum rosto montado ainda.';
+    if (cfg.rigOn) { cfg.rigOn = false; $('rigOn').checked = false; saveCfg(); }
+    return;
+  }
+  const eyes = ['e1', 'e2'].filter(s => rig.eyes && rig.eyes[s]);
+  let eyeImgs = 0;
+  for (const s of eyes) for (const k of ['aberto', 'meio', 'fechado']) if (rig.eyes[s][k]) eyeImgs++;
+  const mouthImgs = rig.mouth ? ['fechada', 'meia', 'aberta'].filter(k => rig.mouth[k]).length : 0;
+  $('rigStatus').textContent = rig.w + ' × ' + rig.h + ' px · ' + eyes.length + ' olho(s), ' + eyeImgs + ' imagem(ns) · boca com ' + mouthImgs + ' estado(s). ' + (cfg.rigOn ? 'Ligado.' : 'Desligado.');
+  $('rigOn').checked = !!cfg.rigOn;
+}
 let reprocessing = false, reprocessAgain = false;
 async function reprocess() {
   if (reprocessing) { reprocessAgain = true; return; }   // trocou a qualidade de novo durante o trabalho: refaz no fim
@@ -725,6 +869,35 @@ function renderList() {
   }
 }
 
+async function addAnyFiles(fs, opts = {}) {
+  fs = [...fs];
+  const jf = fs.find(f => /\.json$/i.test(f.name));
+  if (jf) {
+    try {
+      const j = JSON.parse(await jf.text());
+      if (Array.isArray(j.parts)) {   // manifest do conversor: junta os PNGs do rosto articulado às marcações
+        const byName = new Map(fs.map(f => [f.name, f]));
+        const entries = [];
+        for (const p of j.parts) {
+          const f = byName.get(p.name); if (!f) continue;
+          entries.push({data: new Uint8Array(await f.arrayBuffer()), rig: p.rig});
+        }
+        if (entries.length) await importRig(entries);
+        const skip = new Set(j.parts.map(p => p.name));
+        fs = fs.filter(f => !skip.has(f.name));
+      } else if (j.base && j.eyes) {   // JSON do backup: restaura tudo de uma vez
+        rig = await rigFromJson(j);
+        await saveRig(rig);
+        cfg.rigOn = true; $('rigOn').checked = true; saveCfg();
+        updateRigStatus();
+        $('rigMsg').textContent = 'Rosto articulado restaurado.';
+        touch();
+        fs = fs.filter(f => f !== jf);
+      }
+    } catch (e) { $('rigMsg').textContent = 'Rosto articulado: ' + e.message; }
+  }
+  if (fs.some(f => f.type.startsWith('image/'))) await addFiles(fs, opts);
+}
 async function addFiles(fs, opts = {}) {
   fs = [...fs].filter(f => f.type.startsWith('image/'));
   if (!fs.length) return;
@@ -745,17 +918,19 @@ async function addFiles(fs, opts = {}) {
   const fi = list.findIndex(i => i.fresh); list.forEach(i => i.fresh = false);
   if (fi >= 0 && opts.wizard !== false) wOpen(fi);
 }
-$('files').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; addFiles(fs); };
+$('files').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; addAnyFiles(fs); };
 $('clear').onclick = () => {
   if (!list.length) return;
   if (!confirm('Remover todas as ' + list.length + ' imagens do app? O backup exportado não é afetado.')) return;
   list.forEach(i => freeItem(i));
   list.length = 0; idb('readwrite', s => s.clear()).catch(() => {});
+  rig = null; cfg.rigOn = false; $('rigOn').checked = false; saveCfg();
+  updateRigStatus();
   renderList(); touch();
 };
 ['dragenter', 'dragover'].forEach(ev => addEventListener(ev, e => { e.preventDefault(); $('drop').classList.add('over'); }));
 ['dragleave', 'drop'].forEach(ev => addEventListener(ev, e => { e.preventDefault(); $('drop').classList.remove('over'); }));
-addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) { tab('imgs'); addFiles(e.dataTransfer.files); } });
+addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) { tab('imgs'); addAnyFiles(e.dataTransfer.files); } });
 
 /* ---------- assistente de classificação ---------- */
 let wi = 0;
@@ -1210,8 +1385,8 @@ function layerAngle(it) {
   const st = LSPR.get(it.name);
   return st ? st.a * (+it.sway || 0) : 0;
 }
-function drawLayer(it, w, h, s, mv, now) {
-  const d = Math.max(0, Math.min(2, +it.depth || 0));
+function drawLayer(it, w, h, s, mv, now, fixed) {
+  const d = fixed ? 0 : Math.max(0, Math.min(2, +it.depth || 0));
   const b = animBmp(it, now);
   if (!b) return;
   const k = Math.min(w * 0.9 / b.width, h * 0.9 / b.height);
@@ -1220,21 +1395,21 @@ function drawLayer(it, w, h, s, mv, now) {
   const px = (p.x - .5) * bw, py = (p.y - .5) * bh;
   const sc = Math.max(0.5, Math.min(1.5, +it.scale || 1));
   ctx.save();
-  ctx.translate(w / 2 + S.x * 500 * s * mv * d, h / 2 + S.y * 350 * s * mv * d);
+  ctx.translate(w / 2 + (fixed ? 0 : S.x * 500 * s * mv * d), h / 2 + (fixed ? 0 : S.y * 350 * s * mv * d));
   ctx.translate(px, py);
-  ctx.rotate(S.roll * mv * d + layerAngle(it));
+  ctx.rotate(fixed ? 0 : S.roll * mv * d + layerAngle(it));
   ctx.scale(sc, sc);
   ctx.translate(-px, -py);
-  ctx.translate(S.yaw * 160 * s * mv * d, S.pitch * 200 * s * mv * d);
+  ctx.translate(fixed ? 0 : S.yaw * 160 * s * mv * d, fixed ? 0 : S.pitch * 200 * s * mv * d);
   ctx.drawImage(b, -bw / 2, -bh / 2, bw, bh);
   ctx.restore();
 }
-function drawLayers(w, h, s, mv, now, back) {
+function drawLayers(w, h, s, mv, now, back, fixed) {
   const layers = list.filter(it => it.layer && !!it.back === !!back)
     .sort((a, b) => (+a.depth || 0) - (+b.depth || 0));
   for (const it of layers) {
     if (it.expr !== 'neutro' && it.expr !== 'qualquer' && it.expr !== S.expr) continue;
-    drawLayer(it, w, h, s, mv, now);
+    drawLayer(it, w, h, s, mv, now, fixed);
   }
 }
 
@@ -1462,6 +1637,45 @@ function wrDraw(it, w, h, s, mv, frame) {
   return true;
 }
 
+let rig = null;
+function drawRig(w, h, s) {
+  if (!rig || !rig.base || !rig.base.bmp) return;
+  const k = Math.min(w * 0.9 / rig.w, h * 0.9 / rig.h);
+  const ox = w / 2 - rig.w * k / 2, oy = h / 2 - rig.h * k / 2;
+  ctx.drawImage(rig.base.bmp, ox, oy, rig.w * k, rig.h * k);
+  let e = S.eyeLvl >= 2 ? 'fechado' : S.eyeLvl >= 1 ? 'meio' : 'aberto';
+  let m = S.mouth >= .45 ? 'aberta' : S.mouth >= .08 ? 'meia' : 'fechada';
+  let yaw = Math.max(-1, Math.min(1, +S.yaw || 0)), pitch = Math.max(-1, Math.min(1, +S.pitch || 0));
+  if (rigDemo) {
+    const t = performance.now() - rigDemo.t0;
+    if (t < rigDemo.dur) {
+      const b = t % 1800;
+      e = b < 70 ? 'meio' : b < 190 ? 'fechado' : b < 260 ? 'meio' : 'aberto';
+      const q = t % 1000;
+      m = q < 230 ? 'aberta' : q < 390 ? 'meia' : 'fechada';
+      yaw = Math.sin(t / 330);
+      pitch = Math.cos(t / 470) * .45;
+    }
+  }
+  for (const side of ['e1', 'e2']) {
+    const eye = rig.eyes && rig.eyes[side];
+    if (!eye) continue;
+    const wink = !rigDemo && (side === 'e1' ? S.blinkL : S.blinkR) > .5;
+    const es = wink ? 'fechado' : e;
+    const c = eye.crop, b = eye[es] || eye.aberto;
+    if (!b) continue;
+    const gz = eye.gaze || {x: c.w * .05, y: c.h * .04};
+    const gx = es === 'fechado' ? 0 : yaw * gz.x;
+    const gy = es === 'fechado' ? 0 : pitch * gz.y;
+    ctx.drawImage(b, ox + (c.x + gx) * k, oy + (c.y + gy) * k, c.w * k, c.h * k);
+  }
+  const mo = rig.mouth;
+  if (mo) {
+    const b = mo[m] || mo.fechada;
+    if (b) ctx.drawImage(b, ox + mo.crop.x * k, oy + mo.crop.y * k, mo.crop.w * k, mo.crop.h * k);
+  }
+}
+
 let cur = null, curSince = 0, holdT = 0;
 function chosen() {
   const c = pick(), now = performance.now();
@@ -1480,6 +1694,19 @@ function draw(w = cv.width, h = cv.height, opaque = true) {
   const mv = cfg.move, now = performance.now();
   const s = Math.min(w / 640, h / 760);
   const it = chosen();
+  if (rig && cfg.rigOn) {
+    drawLayers(w, h, s, 0, now, true, true);
+    if (S.expr === 'neutro' || !it) drawRig(w, h, s);
+    else {
+      const b = it && (animBmp(it, now) || it.bmp);
+      if (b) {
+        const k = Math.min(w * 0.9 / b.width, h * 0.9 / b.height);
+        ctx.drawImage(b, w / 2 - b.width * k / 2, h / 2 - b.height * k / 2, b.width * k, b.height * k);
+      } else drawRig(w, h, s);
+    }
+    drawLayers(w, h, s, 0, now, false, true);
+    return;
+  }
   const frame = animBmp(it, now);
   const warpTry = !!(it && cfg.warp);
   if (warpTry) drawLayers(w, h, s, mv, now, true);   // peças de trás, atrás da base
@@ -1544,6 +1771,12 @@ function render(now) {
   }
   if (avChanged) { dirty = true; updateBadges(); }
   let moved = false;
+  if (rigDemo) {
+    if (now - rigDemo.t0 >= rigDemo.dur) {
+      rigDemo = null; dirty = true; ensureTicker();
+      if ($('rigMsg')) $('rigMsg').textContent = 'Teste do rosto concluído.';
+    } else moved = true;   // mantém o desenho vivo enquanto a prévia articulada roda
+  }
   trainTick(now);
   micUpdate(dt);
   // teste do 2.5D: anima o avatar sem câmera (yaw, pitch e inclinação)
@@ -1614,7 +1847,7 @@ new ResizeObserver(fitStage).observe(cv.parentElement);
 addEventListener('resize', fitStage);
 // requestAnimationFrame para quando a janela é minimizada. Um Worker bate no mesmo ritmo e assume o desenho
 // (e, por consequência, o envio do Spout) e o rastreio enquanto o rAF estiver parado.
-function activeLoop() { return running || spOn || mic.on || !!train.exp || !!demo; }
+function activeLoop() { return running || spOn || mic.on || !!train.exp || !!demo || !!rigDemo; }
 function raf(t) {
   lastRaf = performance.now();
   requestAnimationFrame(raf);
@@ -1762,15 +1995,19 @@ function readZip(u) {   // lê só zips sem compressão, como os que o próprio 
   return out;
 }
 $('bkExp').onclick = async () => {
-  if (!list.length) { $('bkMsg').textContent = 'Não há imagens para exportar.'; return; }
-  const files = [], meta = {versao: 2, itens: {}, perfis: profiles};
+  if (!list.length && !rig) { $('bkMsg').textContent = 'Não há imagens nem rosto articulado para exportar.'; return; }
+  const files = [], meta = {versao: 3, itens: {}, perfis: profiles};
   for (const it of list) {
     files.push({name: 'imagens/' + it.name, data: new Uint8Array(await it.file.arrayBuffer())});
     meta.itens[it.name] = {eyes: it.eyes, mouth: it.mouth, expr: it.expr, ...layerInfo(it), mime: it.file.type || mimeOfName(it.name)};
   }
+  if (rig) {
+    meta.rigOn = !!cfg.rigOn;
+    files.push({name: 'rosto-articulado.json', data: new TextEncoder().encode(JSON.stringify(await rigToJson(rig)))});
+  }
   files.push({name: 'marcacoes.json', data: new TextEncoder().encode(JSON.stringify(meta, null, 1))});
   download('mini-vtuber-backup.zip', makeZip(files));
-  $('bkMsg').textContent = list.length + ' imagens exportadas com as marcações.';
+  $('bkMsg').textContent = (list.length ? list.length + ' imagens' : 'Rosto articulado') + ' exportado(s) com as marcações.';
 };
 $('bkImp').onclick = () => $('bkFile').click();
 $('bkFile').onchange = async e => {
@@ -1778,6 +2015,17 @@ $('bkFile').onchange = async e => {
   try {
     const entries = readZip(new Uint8Array(await f.arrayBuffer()));
     const m = entries.find(x => x.name === 'marcacoes.json'), meta = m ? JSON.parse(new TextDecoder().decode(m.data)) : {itens: {}};
+    const rj = entries.find(x => x.name === 'rosto-articulado.json');
+    if (rj) {
+      try {
+        rig = await rigFromJson(JSON.parse(new TextDecoder().decode(rj.data)));
+        await saveRig(rig);
+        cfg.rigOn = meta.rigOn === undefined ? true : !!meta.rigOn;
+        $('rigOn').checked = cfg.rigOn; saveCfg();
+        updateRigStatus();
+        $('rigMsg').textContent = 'Rosto articulado restaurado com o backup.';
+      } catch (e) { $('rigMsg').textContent = 'Rosto articulado do backup não pôde ser lido.'; }
+    }
     const files = [], tags = {};
     for (const x of entries) {
       if (!x.name.startsWith('imagens/')) continue;
@@ -1843,7 +2091,8 @@ async function profSaveCurrent() {
     name, at: Date.now(), versao: 1,
     cfg: {...cfg, camsel: wantCam, micsel: wantMic},
     train: JSON.parse(JSON.stringify(profiles)),
-    imgs: list.map(it => ({name: it.name, file: it.file, eyes: it.eyes, mouth: it.mouth, expr: it.expr, ...layerInfo(it)}))
+    imgs: list.map(it => ({name: it.name, file: it.file, eyes: it.eyes, mouth: it.mouth, expr: it.expr, ...layerInfo(it)})),
+    rig: rig ? await rigToJson(rig) : null
   };
   try {
     await idbProf('readwrite', s => s.put(rec));
@@ -1860,15 +2109,18 @@ async function profLoad(name) {
   list.forEach(freeItem); list.length = 0;
   const built = (await mapLimit(rec.imgs || [], 2, r => build(r).catch(() => null))).filter(Boolean);
   list.push(...built);
+  rig = rec.rig ? await rigFromJson(rec.rig) : null;
   // o perfil vira o conjunto atual também no armazenamento: ao reabrir o app, ele continua carregado
   await idb('readwrite', s => {
     s.clear();
     for (const it of list) s.put({name: it.name, file: it.file, eyes: it.eyes, mouth: it.mouth, expr: it.expr, ...layerInfo(it)});
+    if (rec.rig) s.put({name: '__rig__current', file: new Blob([JSON.stringify(rec.rig)], {type: 'application/json'})});
   }).catch(() => {});
   sortList(); renderList(); touch();
   profiles = rec.train && typeof rec.train === 'object' ? rec.train : {};
   saveProf(); renderTrain();
   applyCfg(rec.cfg);
+  updateRigStatus();
   $('profName').value = name;
   $('profMsg').textContent = 'Perfil "' + name + '" carregado com ' + list.length + ' imagens.';
   if (cfg.auto) start();
@@ -2008,8 +2260,8 @@ $('trainCancel').onclick = () => trainCancel('Gravação cancelada.');
 renderTrain();
 
 /* ---------- controles ---------- */
-function tab(n) { for (const t of ['live', 'imgs', 'set']) { const on = t === n; $('t-' + t).setAttribute('aria-selected', on); $('p-' + t).hidden = !on; } }
-['live', 'imgs', 'set'].forEach(t => $('t-' + t).onclick = () => tab(t));
+function tab(n) { for (const t of ['live', 'imgs', 'rig', 'set']) { const on = t === n; $('t-' + t).setAttribute('aria-selected', on); $('p-' + t).hidden = !on; } }
+['live', 'imgs', 'rig', 'set'].forEach(t => $('t-' + t).onclick = () => tab(t));
 for (const e of ['auto', ...EXPR]) {
   const b = document.createElement('button'); b.className = 'chip'; b.dataset.e = e; b.textContent = e === 'auto' ? 'Automático' : e;
   b.onclick = () => setForced(e === 'auto' ? null : (forced === e ? null : e));
@@ -2207,8 +2459,12 @@ $('updGo').onclick = () => { if (updInfo && updInfo.url) window.open(updInfo.url
 
 $('openConv').onclick = () => window.desktop && window.desktop.openConverter ? window.desktop.openConverter() : window.open('conversor.html', '_blank');
 if (window.desktop && window.desktop.onImages) window.desktop.onImages(files => {
-  tab('imgs');
-  addFiles(files.map(f => new File([f.data], f.name, {type: 'image/png'})), {wizard: false});
+  const rf = files.filter(f => f.rig), im = files.filter(f => !f.rig);
+  tab(im.length ? 'imgs' : 'rig');
+  if (rf.length) importRig(rf)
+    .then(() => { updateRigStatus(); tab('rig'); })
+    .catch(e => { $('rigMsg').textContent = 'Rosto articulado: ' + e.message; });
+  if (im.length) addFiles(im.map(f => new File([f.data], f.name, {type: 'image/png'})), {wizard: false});
 });
 $('start').onclick = () => running ? stop() : start();
 $('calib').onclick = () => startCalib(false);
@@ -2222,6 +2478,30 @@ $('test25').onclick = () => {
   setTimeout(() => { if (!demo) $('test25Msg').textContent = 'Teste concluído. Ajuste a intensidade, a respiração e a mola conforme o seu gosto.'; }, 3400);
 };
 $('guide25').onclick = () => window.open('https://github.com/nieloncardoso/mini-vtuber/blob/main/GUIA-2.5D.md', '_blank');
+$('rigOpen').onclick = () => {
+  if (window.desktop && window.desktop.openRigEditor) window.desktop.openRigEditor();
+  else $('rigMsg').textContent = 'O montador de rosto abre pelo app do Mini VTuber, não pela versão web.';
+};
+$('rigTest').onclick = () => {
+  if (!rig) { $('rigMsg').textContent = 'Monte o rosto primeiro: clique em “Montar / trocar peças”.'; return; }
+  if (!cfg.rigOn) { $('rigOn').checked = true; $('rigOn').dispatchEvent(new Event('input')); }
+  if (avatarHidden) { avatarHidden = false; updateBadges(); }
+  tab('live');
+  rigDemo = {t0: performance.now(), dur: 3200};
+  $('rigMsg').textContent = 'Testando o rosto: olhos olham e piscam, boca fala.';
+  dirty = true; ensureTicker();
+};
+$('rigClear').onclick = async () => {
+  if (!rig) return;
+  if (!confirm('Remover o rosto articulado montado? As imagens comuns não são apagadas.')) return;
+  rig = null; rigDemo = null;
+  cfg.rigOn = false; $('rigOn').checked = false; saveCfg();
+  try { await idb('readwrite', s => s.delete('__rig__current')); } catch (e) {}
+  updateRigStatus();
+  $('rigMsg').textContent = 'Rosto articulado removido.';
+  touch();
+};
+$('rigGuide').onclick = () => window.open('https://github.com/nieloncardoso/mini-vtuber/blob/main/GUIA-ROSTO.md', '_blank');
 $('eco').onclick = () => {
   const set = (id, v) => {
     const e = $(id), cur = e.type === 'checkbox' ? e.checked : e.value;
@@ -2280,7 +2560,11 @@ addEventListener('keydown', e => {
       r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
     });
     const recs = (await idb('readonly', s => s.getAll())) || [];
-    list.push(...(await mapLimit(recs, 2, r => build(r).catch(() => null))).filter(Boolean));
+    const rigRec = recs.find(r => r.name === '__rig__current');
+    const imgRecs = recs.filter(r => r.name !== '__rig__current');
+    list.push(...(await mapLimit(imgRecs, 2, r => build(r).catch(() => null))).filter(Boolean));
+    if (rigRec) await loadRigRec(rigRec);
+    updateRigStatus();
     sortList(); renderList(); touch();
   } catch (e) { db = null; }
   if (!db) $('imgNote').hidden = false;

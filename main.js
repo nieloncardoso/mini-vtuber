@@ -40,7 +40,7 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 if (!app.requestSingleInstanceLock()) app.exit(0);   // já tem outro aberto: sai na hora, sem criar janela
 
-let main = null, conv = null, tray = null, quitting = false;
+let main = null, conv = null, rigEd = null, tray = null, quitting = false;
 
 const DEFAULT_SHORTCUTS = {
   expr1: 'Control+Shift+F1', expr2: 'Control+Shift+F2', expr3: 'Control+Shift+F3',
@@ -101,6 +101,12 @@ function openConverter() {
   if (conv && !conv.isDestroyed()) { if (conv.isMinimized()) conv.restore(); conv.show(); conv.focus(); return; }
   conv = createWindow('conversor.html', { width: 1240, height: 840, title: 'Conversor de estados', throttled: true });
   conv.on('closed', () => { conv = null; });
+}
+
+function openRigEditor() {
+  if (rigEd && !rigEd.isDestroyed()) { if (rigEd.isMinimized()) rigEd.restore(); rigEd.show(); rigEd.focus(); return; }
+  rigEd = createWindow('rosto.html', { width: 1240, height: 860, title: 'Montar rosto articulado', throttled: true });
+  rigEd.on('closed', () => { rigEd = null; });
 }
 
 function sendShortcut(n) { if (main && !main.isDestroyed()) main.webContents.send('shortcut', n); }
@@ -173,6 +179,7 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'Arquivo', submenu: [
       { label: 'Conversor de estados…', accelerator: 'CmdOrCtrl+Shift+C', click: openConverter },
+      { label: 'Montar rosto articulado…', click: openRigEditor },
       { type: 'separator' }, { role: 'quit', label: 'Sair' }
     ]},
     { label: 'Exibir', submenu: [
@@ -344,6 +351,7 @@ ipcMain.handle('app:info', () => ({
 }));
 
 ipcMain.on('open-converter', openConverter);
+ipcMain.on('open-rig-editor', openRigEditor);
 ipcMain.on('images-from-converter', (_e, files) => {
   if (!main || main.isDestroyed() || !Array.isArray(files)) return;
   main.webContents.send('images', files);

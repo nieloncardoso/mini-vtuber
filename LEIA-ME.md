@@ -1,6 +1,14 @@
 # Mini VTuber (Windows e Linux)
 
-Rastreio facial leve, avatar em PNG com **movimento 2.5D**, **conversor de estados** (olhos e bocas a partir de 1 PNG) e saída para a OBS — **Spout2 no Windows** ou **captura de janela + chroma key no Linux** — tudo em um só programa.
+Rastreio facial leve, avatar em PNG com **movimento 2.5D**, **rosto articulado por arquivos separados**, **conversor de estados** (olhos e bocas a partir de 1 PNG) e saída para a OBS — **Spout2 no Windows** ou **captura de janela + chroma key no Linux** — tudo em um só programa.
+
+## Novidades da 1.8.0
+
+- **Rosto articulado de verdade, sem marcar regiões**: uma base sem olhos/boca, dois olhos separados e a boca em PNGs. O app encaixa as peças pelo nome e pelo tamanho da tela; o corpo fica parado e só os olhos e a boca se movem.
+- **Janela “Montar rosto articulado”**: arraste todos os PNGs de uma vez, veja a prévia piscando, olhando e falando, e envie para o app. Não precisa desenhar retângulos no conversor.
+- **Teste no palco**: o botão **Testar no avatar** faz uma prévia de 3 segundos com olhos olhando/piscando e boca falando, mesmo sem câmera.
+- **Backup e perfis completos**: o rosto articulado entra no backup (`rosto-articulado.json`) e nos perfis de avatar.
+- **Guia novo**: o passo a passo da arte e da exportação está em `GUIA-ROSTO.md`. O conversor de estados continua gerando expressões, mas o método antigo de “gerar rosto articulado” por marcação foi retirado da interface.
 
 ## Novidades da 1.7.1
 
@@ -53,8 +61,8 @@ Faça isso **no Windows**, uma vez.
        npm run dist
 
    Saída na pasta `dist\`:
-   - `MiniVTuber-instalador-1.7.0.exe` (instala, cria atalho)
-   - `MiniVTuber-portatil-1.7.0.exe` (roda direto, sem instalar)
+   - `MiniVTuber-instalador-1.8.0.exe` (instala, cria atalho)
+   - `MiniVTuber-portatil-1.8.0.exe` (roda direto, sem instalar)
 
    Só quer a pasta com o .exe, sem instalador? Use `npm run dist:pasta` (sai em `dist\win-unpacked\Mini VTuber.exe`).
 
@@ -72,13 +80,13 @@ O Linux usa o mesmo código, sem o Spout. O pacote **precisa ser gerado no Linux
        npm run dist:linux
 
 3. Saída na pasta `dist/`:
-   - `MiniVTuber-1.7.0-linux.AppImage` (roda direto)
-   - `MiniVTuber-1.7.0-linux.deb` (instala no menu)
+   - `MiniVTuber-1.8.0-linux.AppImage` (roda direto)
+   - `MiniVTuber-1.8.0-linux.deb` (instala no menu)
 
    Se o AppImage não abrir por falta de FUSE:
 
-       chmod +x MiniVTuber-1.7.0-linux.AppImage
-       ./MiniVTuber-1.7.0-linux.AppImage --appimage-extract-and-run
+       chmod +x MiniVTuber-1.8.0-linux.AppImage
+       ./MiniVTuber-1.8.0-linux.AppImage --appimage-extract-and-run
 
    Se aparecer erro de sandbox (Ubuntu 24.04 / Mint 22), use o `.deb` ou rode com `--no-sandbox`.
 
@@ -102,6 +110,7 @@ Também dá para gerar as duas versões automaticamente pelo GitHub Actions: o w
 - **Piscada automática**: em Ajustes, "Piscar automaticamente" (ligada por padrão). De vez em quando o avatar fecha os dois olhos por um instante quando está neutro. Precisa de uma imagem com os olhos fechados na lista; use o conversor ou importe um PNG com "piscando" no nome. Desligue se preferir só a piscada detectada pela câmera.
 - **Sair da cadeira**: se o rosto sumir da câmera, o avatar some sozinho depois de 2 segundos e volta quando você reaparece. Dá para mudar o tempo ou desligar em Ajustes, "Esconder o avatar quando eu sair". Com o Spout, ele fica transparente; na captura de janela, fica só o fundo do chroma key.
 - **Movimento 2.5D**: em Ajustes, "Movimento 2.5D". A sua imagem vira uma malha WebGL e ganha parallax ao virar a cabeça, respiração parada e balanço de cabelo/roupa com atraso (mola). Vem ligado; dá para ajustar a intensidade, desligar a respiração, controlar a mola e escolher a malha (12×12 leve, 20×20 normal, 28×28 alta). Custo medido no Spout 512: ~2,5 ms por quadro (incluindo a leitura dos pixels); na prévia é bem menos. Se o avatar for só a cabeça, desligue a "Respiração parada" e deixe a mola em 0,3–0,6. Use **Testar movimento** para ver o efeito sem câmera. O guia completo de arte e camadas está em `GUIA-2.5D.md`.
+- **Rosto articulado**: abra a aba **Rosto**, clique em **Montar / trocar peças** e arraste a base sem olhos/boca, os dois olhos (aberto e fechado) e a boca (fechada e aberta). Todas as peças precisam ter o mesmo tamanho da base, sem recortar. Marque **Mover só os olhos e a boca** para o corpo ficar parado. Use **Testar no avatar** para ver a prévia sem câmera. O guia completo está em `GUIA-ROSTO.md`.
 - **Imagens**: arraste seus PNGs, ou use "Gerar olhos e bocas a partir de 1 PNG" para abrir o conversor. No conversor, marque olho 1, olho 2 e boca: a **Prévia** mostra o resultado piscando e falando antes de enviar. Clique em **Enviar para o Mini VTuber** e as 9 imagens entram já classificadas.
 - **Imagens animadas (GIF, APNG, WebP)**: arraste como qualquer imagem. O avatar toca a animação e, quando ela tem transparência, o fundo continua transparente. Arquivos muito grandes são recusados para não pesar; se a animação passar de ~12 MP ou 80 quadros, reduza antes.
 - **Camadas 2.5D**: importe a imagem do chapéu/óculos/cabelo e, na lista, marque **Camada**. Ajuste a **Profundidade** (0 a 2), a **Escala**, o **Balanço** com mola e, se precisar, marque **Desenhar atrás do avatar** (cauda, asas, cabelo comprido). Clique em **Definir pivô** e escolha o ponto que deve ficar fixo: raiz do cabelo, ombro ou base da cauda. O app sugere profundidade e balanço pelo nome do arquivo, mas você pode mudar. Camadas da frente ganham mais parallax quanto maior a profundidade; as de trás aparecem atrás do avatar e precisam de uma base com transparência. Elas também podem ter expressão própria ("qualquer" mostra sempre). Para esconder uma camada, desmarque a caixinha.
@@ -114,7 +123,7 @@ Também dá para gerar as duas versões automaticamente pelo GitHub Actions: o w
 - **Boca pela voz (microfone)**: Ajustes, "Microfone (boca pela voz)", ligue "Abrir a boca quando eu falar" e escolha o microfone. Fique em silêncio e deixe o **Limiar** um pouco acima da barra de nível; fale e a barra deve passar da marca verde (ajuste a **Sensibilidade** se a boca abrir pouco ou demais). "Só microfone" ignora a boca da câmera; "Microfone + câmera" usa o que abrir mais. No Windows, libere o microfone em Configurações, Privacidade, Microfone.
 - **Spout não aparece na OBS (Windows)?** O app mostra na própria tela o erro exato (ou "Enviando Mini VTuber…" quando funciona). No Windows o Spout é enviado pela GPU, por uma janela invisível interna; precisa de Electron 40+ e do módulo `@napolab/texture-bridge-core` (instalado pelo `npm install`). No Linux a seção Spout nem aparece; use a captura de janela.
 - **Ensinar expressões**: na aba Ao vivo, abra "Ensinar minhas expressões". Com a câmera ligada e o rosto calibrado, clique em **Gravar** numa expressão, espere a contagem de 3 segundos e faça a cara, mantendo por 3 segundos (ou use "Treinar todas em sequência"). O app aprende o *seu* jeito de fazer cada expressão e passa a reconhecê-la por semelhança; o que você ensinou vence o reconhecimento padrão. Se a gravação ficar parecida com o rosto neutro ou com outra expressão, ele avisa. O botão × volta uma expressão ao padrão. Os treinos ficam salvos e vão junto no backup. Dica: faça a expressão de forma marcada, olhando para frente, e depois confira as barras em Diagnóstico.
-- **Backup**: na aba Imagens, "Exportar backup" salva todas as imagens com as marcações num .zip; "Importar backup" restaura (útil ao trocar de PC).
+- **Backup**: na aba Imagens, "Exportar backup" salva todas as imagens com as marcações num .zip; o rosto articulado vai junto como `rosto-articulado.json`. "Importar backup" restaura tudo (útil ao trocar de PC).
 - **Câmera do celular**: use DroidCam, Iriun ou similar no PC e escolha a câmera em Ajustes. Se a escolhida estiver em uso, o app avisa e mantém a anterior.
 - **Expressões**: feliz, surpreso, bravo, triste, piscadinha, beijinho e **medo**. Para usar suas imagens de medo, inclua "medo" no nome do arquivo (ou no prefixo do conversor) ou escolha no assistente.
 - **Atalhos globais** (funcionam com o jogo aberto): Ctrl+Shift+F1 a F7 forçam a expressão, Ctrl+Shift+F8 solta, Ctrl+Shift+F9 mostra/esconde o painel. Na versão atual dá para **trocar as teclas** em Ajustes, "Atalhos globais": clique na tecla mostrada e aperte a combinação (salva na hora). Se alguma combinação já estiver em uso por outro programa, o app avisa e mantém a anterior. (Não use Ctrl+Alt: no Windows o AltGr conta como Ctrl+Alt e atrapalharia digitar ², ³, £ e ¢.)
@@ -135,9 +144,11 @@ O 2.5D já dá parallax, respiração e mola usando as imagens atuais. Se um dia
 | `spout.js` | Saída Spout2 (módulo nativo `@napolab/texture-bridge-core`, via janela offscreen; só Windows) |
 | `spout-preload.js`, `app/spout-out.html` | Janela invisível que entrega a textura da GPU ao Spout |
 | `app/index.html` | Mini VTuber |
+| `app/rosto.html` | Montador do rosto articulado (base + olhos + boca) |
 | `app/conversor.html` | Conversor de estados |
 | `README.md` | Página inicial do repositório (as duas versões, build e GitHub) |
 | `GUIA-2.5D.md` | Tutorial de arte, camadas e ajustes do movimento 2.5D |
+| `GUIA-ROSTO.md` | Tutorial do rosto articulado por arquivos separados |
 | `GUIA-LIVE2D.md` | Como criar um modelo Live2D e o que o app vai precisar |
 | `construir-exe.bat` | Gera o `.exe` no Windows |
 | `construir-linux.sh` | Gera AppImage/.deb no Linux |

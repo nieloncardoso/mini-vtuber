@@ -15,7 +15,7 @@ O app pega a imagem do avatar e a transforma numa **malha WebGL**. Quando você 
 - faz a respiração parada (sobe e desce de leve);
 - balança cabelo/roupa com atraso, como uma mola.
 
-É um efeito de **profundidade falsa**, parecido com o de PNGTuber 2.5D. Não é Live2D: olhos, boca e cabelo não são articulados separadamente; o app troca as imagens de expressão como no PNGTuber normal. A vantagem é que fica pronto em minutos e usa pouca CPU.
+É um efeito de **profundidade falsa**, parecido com o de PNGTuber 2.5D. Não é Live2D: no modo 2.5D, olhos, boca e cabelo não são articulados separadamente; o app troca as imagens de expressão como no PNGTuber normal. A vantagem é que fica pronto em minutos e usa pouca CPU.
 
 | | PNGTuber comum | 2.5D do Mini VTuber | Live2D |
 |---|---|---|---|
@@ -24,7 +24,7 @@ O app pega a imagem do avatar e a transforma numa **malha WebGL**. Quando você 
 | Tempo para fazer | minutos | minutos | dias/semanas |
 | Custo no PC | baixo | baixo | médio/alto |
 
-Se um dia você quiser olhos que fecham de verdade e boca articulada, veja o `GUIA-LIVE2D.md`. Para o dia a dia, o 2.5D resolve bem.
+Se você quer olhos que se movem e boca articulada sem chegar ao Live2D, use o modo **Rosto articulado** da 1.8.0: ele importa a base e os PNGs separados dos olhos e da boca, e mantém o corpo parado. O passo a passo está em **[GUIA-ROSTO.md](GUIA-ROSTO.md)**. Para um rig completo, veja o `GUIA-LIVE2D.md`.
 
 ---
 
@@ -46,6 +46,16 @@ Se um dia você quiser olhos que fecham de verdade e boca articulada, veja o `GU
 - Fundo transparente em todas.
 
 > Regra de ouro: a camada ocupa o mesmo espaço da imagem base, na frente ou atrás dela. Se você exportar o chapéu recortado no tamanho dele, ele vai aparecer no lugar errado. Exporte sempre a **tela inteira**, com o chapéu na posição final e o resto transparente.
+
+### Caminho C — rosto articulado (olhos e boca separados)
+
+Se você quer que os olhos olhem e pisquem e a boca abra, sem o corpo se mexer, prepare também:
+
+- uma **base sem olhos e sem boca**;
+- **dois olhos separados** (esquerdo e direito), cada um aberto e fechado;
+- a **boca** fechada e aberta.
+
+Todas as peças na mesma tela transparente do avatar, sem recortar. O modo é ligado na aba **Rosto** e o passo a passo completo está em **[GUIA-ROSTO.md](GUIA-ROSTO.md)**. Ele pode ser usado junto com as camadas 2.5D: as peças continuam aparecendo, mas ficam paradas enquanto o rosto articulado está ligado.
 
 ---
 
@@ -205,7 +215,7 @@ O botão **Guia do 2.5D** abre este arquivo no GitHub.
 ### O que o 2.5D **não** faz
 
 - Não cria ângulos novos que não existem na arte (não vira a cabeça 90°).
-- Não separa olhos, boca e cabelo automaticamente.
+- Não separa olhos, boca e cabelo automaticamente. Para olhos e boca separados, use o modo **Rosto articulado** (veja o `GUIA-ROSTO.md`); ele exige que você desenhe e exporte as peças.
 - Não substitui um modelo Live2D rigado.
 - Não anima o corpo inteiro com física independente.
 
@@ -293,6 +303,6 @@ No Linux não existe Spout; o caminho é captura de janela + chroma key. O 2.5D 
 
 ## 12. Próximo nível
 
-O 2.5D dá parallax, respiração e mola com as imagens que você já tem. Se quiser um modelo com olhos, boca e cabelo articulados de verdade, o caminho é o Live2D — veja o **[GUIA-LIVE2D.md](GUIA-LIVE2D.md)**. Ele explica a arte em camadas, o Cubism Editor, a licença e o que precisa ser baixado.
+O 2.5D dá parallax, respiração e mola com as imagens que você já tem. Se quiser olhos e boca separados, o passo intermediário é o **Rosto articulado** (`GUIA-ROSTO.md`): só os olhos e a boca se movem, com o corpo parado. Se quiser um modelo com olhos, boca e cabelo articulados de verdade, o caminho é o Live2D — veja o **[GUIA-LIVE2D.md](GUIA-LIVE2D.md)**. Ele explica a arte em camadas, o Cubism Editor, a licença e o que precisa ser baixado.
 
 Para o uso do dia a dia, comece pelo 2.5D: é rápido, leve e já deixa o avatar com vida.
