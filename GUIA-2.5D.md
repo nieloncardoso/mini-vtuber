@@ -128,6 +128,8 @@ Você **não** precisa separar o corpo inteiro. Só vira camada o que deve se mo
 
 Todas as camadas usam o **mesmo tamanho e alinhamento da imagem base**, com o resto transparente. Um GIF, APNG ou WebP animado também funciona como camada (com **Animar GIF, APNG e WebP** ligado): a animação toca em loop e a mola balança a peça por cima.
 
+Pode usar **quantas peças quiser**: franja, cabelo de trás, chapéu, óculos, brinco, cauda, asa, braço. Para controlar quem fica por cima, use profundidades levemente diferentes (ex.: 1,20 / 1,25 / 1,30) — com o mesmo valor, vale a ordem da lista. Todas as peças balançam **no mesmo sentido**; o Balanço muda só a intensidade. Duas caudas em sentidos opostos exigiriam um rig (Fase 2).
+
 > A camada é rígida: ela gira em volta do pivô e ganha parallax, mas não entorta como a base. Para ondulação desenhada, use um GIF animado; para articulação real, seria um rig (Fase 2, fora do app).
 
 ### Ordem das camadas
