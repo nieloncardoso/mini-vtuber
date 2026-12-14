@@ -2,7 +2,7 @@
 
 Rastreio facial leve, avatar em PNG com **movimento 2.5D**, **conversor de estados** (olhos e bocas a partir de 1 PNG) e saída para a OBS — **Spout2 no Windows** ou **captura de janela + chroma key no Linux** — tudo em um só programa.
 
-## Novidades da próxima versão (em teste)
+## Novidades da 1.7.1
 
 - **Peças com pivô**: cada camada pode ficar na frente ou atrás do avatar, com escala, pivô próprio e balanço com mola (cabelo, braço, cauda).
 - **Prévia no conversor**: o conversor de estados mostra as imagens geradas piscando e falando antes de enviar.

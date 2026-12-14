@@ -115,6 +115,21 @@ Antes de exportar, diminua a opacidade da camada e confira se ela “cai” exat
    - escolha a **Expressão** em que ela aparece. `qualquer` mostra sempre; `neutro` só no rosto neutro; `feliz` só na expressão feliz.
 6. Clique em **Concluir**.
 
+### Quantas imagens eu preciso?
+
+Você **não** precisa separar o corpo inteiro. Só vira camada o que deve se mover sozinho ou ficar na frente/atrás do avatar:
+
+| O que você quer | Imagens |
+|---|---|
+| Avatar com olhos, boca e expressões | **1 PNG** (o conversor gera as 9 variações) |
+| Cabelo ou cauda balançando | +1 PNG do cabelo/cauda |
+| Chapéu/óculos com profundidade ou que dá para esconder | +1 PNG (senão pode deixar na base) |
+| Braço que se mexe separado | +1 PNG por braço |
+
+Todas as camadas usam o **mesmo tamanho e alinhamento da imagem base**, com o resto transparente. Um GIF, APNG ou WebP animado também funciona como camada (com **Animar GIF, APNG e WebP** ligado): a animação toca em loop e a mola balança a peça por cima.
+
+> A camada é rígida: ela gira em volta do pivô e ganha parallax, mas não entorta como a base. Para ondulação desenhada, use um GIF animado; para articulação real, seria um rig (Fase 2, fora do app).
+
 ### Ordem das camadas
 
 O app desenha primeiro as camadas marcadas como **atrás**, depois o avatar e por último as camadas da **frente**. Dentro de cada grupo, vale a profundidade: menor primeiro, maior por último.
