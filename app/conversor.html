@@ -86,7 +86,6 @@ input[type=color]{width:40px;height:28px;border:1px solid var(--line);border-rad
     <div class="tools">
       <button class="chip" id="pvBlink" aria-pressed="true">Piscar</button>
       <button class="chip" id="pvTalk" aria-pressed="true">Falar</button>
-      <button class="chip" id="pvArt" aria-pressed="false" disabled hidden>Articulado</button>
       <span class="hint" style="margin:0">A prévia mostra as mesmas imagens geradas abaixo, em sequência.</span>
     </div>
     <h3>Resultado</h3>
@@ -98,8 +97,6 @@ input[type=color]{width:40px;height:28px;border:1px solid var(--line);border-rad
     <h2>Arquivos</h2>
     <label class="field"><span>Prefixo / expressão</span><input type="text" id="prefix" value="avatar"></label>
     <p class="hint">Para outra expressão, use o prefixo (feliz, bravo, triste, surpreso, medo...) e converta uma imagem base com essa expressão. O Mini VTuber reconhece pelo nome.</p>
-    <label class="sw" hidden><input type="checkbox" id="rigGen"> Gerar rosto articulado (olhos e boca)</label>
-    <p class="hint" hidden>Cria uma base sem olhos/boca e peças separadas. No app, os olhos olham e a boca abre com o corpo parado. Funciona melhor em arte de cores chapadas.</p>
     <h2>Olhos</h2>
     <label class="field"><span>Como fechar</span><select id="emode"><option value="linha">Desenhar linha</option><option value="achatar">Achatar (experimental)</option></select></label>
     <label class="field"><span>Altura fechado</span><input type="range" id="eclose" min="4" max="40" value="14"><output></output></label>
@@ -310,47 +307,6 @@ function render(e, m) {
   g.globalCompositeOperation = 'source-over';
   return c;
 }
-
-/* ---------- rosto articulado: base sem olhos/boca + peças separadas ---------- */
-let rigCache = null, pvArtOn = false;
-const rigMargin = r => Math.max(2, Math.round(Math.min(r.w, r.h) * 0.06));   // olhos: recorte justo, para não arrastar sobrancelha/cabelo
-const mouthMargin = r => Math.max(2, Math.round(Math.min(r.w, r.h) * 0.15));
-function cropBox(r, f) {
-  const x = Math.max(0, Math.floor(r.x - f)), y = Math.max(0, Math.floor(r.y - f));
-  const x2 = Math.min(base.width, Math.ceil(r.x + r.w + f)), y2 = Math.min(base.height, Math.ceil(r.y + r.h + f));
-  return {x, y, w: Math.max(1, x2 - x), h: Math.max(1, y2 - y)};
-}
-function cropCanvas(src, box) {
-  const c = document.createElement('canvas'); c.width = box.w; c.height = box.h;
-  c.getContext('2d').drawImage(src, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
-  return c;
-}
-function patchedBase() {
-  const c = document.createElement('canvas'); c.width = base.width; c.height = base.height;
-  const g = c.getContext('2d'); g.drawImage(base, 0, 0);
-  g.globalCompositeOperation = 'source-atop';
-  for (const k of ['e1', 'e2', 'm']) {
-    const r = R[k]; if (!r) continue;
-    const f = k === 'm' ? mouthMargin(r) : rigMargin(r), sk = skinFor(r);
-    soft(g, r, f, gg => { gg.fillStyle = rgb(sk); gg.fillRect(0, 0, r.w + 2 * f, r.h + 2 * f); });
-  }
-  g.globalCompositeOperation = 'source-over';
-  return c;
-}
-function buildRig() {
-  if (!base || !(R.e1 || R.e2) || !R.m) return null;
-  const out = {slug: slug(), expr: ($('prefix').value.trim() || 'neutro'), w: base.width, h: base.height, eyes: {}, mouth: null};
-  out.base = patchedBase();
-  const halfE = render('meio', 'fechada'), closedE = render('fechado', 'fechada');
-  for (const k of ['e1', 'e2']) {
-    const r = R[k]; if (!r) continue;
-    const box = cropBox(r, rigMargin(r));
-    out.eyes[k] = {crop: box, aberto: cropCanvas(base, box), meio: cropCanvas(halfE, box), fechado: cropCanvas(closedE, box)};
-  }
-  const box = cropBox(R.m, mouthMargin(R.m));
-  out.mouth = {crop: box, fechada: cropCanvas(base, box), meia: cropCanvas(render('aberto', 'meia'), box), aberta: cropCanvas(render('aberto', 'aberta'), box)};
-  return out;
-}
 const EN = {aberto: 'olhos-abertos', meio: 'olhos-meio', fechado: 'olhos-fechados'}, MN = {fechada: 'boca-fechada', meia: 'boca-meia', aberta: 'boca-aberta'};
 const combos = () => ['aberto', ...($('emid').checked ? ['meio'] : []), 'fechado'].flatMap(e => ['fechada', 'meia', 'aberta'].map(m => [e, m]));
 const slug = () => ($('prefix').value.trim() || 'avatar').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'avatar';
@@ -358,7 +314,6 @@ const fileName = (e, m) => slug() + '_' + EN[e] + '_' + MN[m] + '.png';
 
 let gt = 0;
 function gen() { clearTimeout(gt); gt = setTimeout(doGen, 140); }
-$('rigGen').addEventListener('change', gen);
 const pvCache = new Map();
 const pvCv = $('pv'), pvCx = pvCv.getContext('2d');
 let pvOn = false, pvBlink = true, pvTalk = true, pvRaf = 0, pvT0 = 0, pvLast = 0;
@@ -371,7 +326,6 @@ function pvKey(e, m) {
 }
 function pvDraw(now) {
   if (!pvCache.size) return;
-  if (pvArtOn && rigCache) { pvDrawRig(now); return; }
   const t = now - pvT0;
   let e = 'aberto', m = 'fechada';
   if (pvBlink) {
@@ -385,25 +339,6 @@ function pvDraw(now) {
   pvCx.clearRect(0, 0, pvCv.width, pvCv.height);
   pvCx.drawImage(pvCache.get(pvKey(e, m)), 0, 0, pvCv.width, pvCv.height);
 }
-function pvDrawRig(now) {
-  const Rg = rigCache, t = now - pvT0;
-  const k = Math.min(pvCv.width / Rg.w, pvCv.height / Rg.h);
-  const ox = (pvCv.width - Rg.w * k) / 2, oy = (pvCv.height - Rg.h * k) / 2;
-  pvCx.clearRect(0, 0, pvCv.width, pvCv.height);
-  pvCx.drawImage(Rg.base, ox, oy, Rg.w * k, Rg.h * k);
-  let e = 'aberto', m = 'fechada';
-  if (pvBlink) { const b = t % 3400; e = b < 70 ? 'meio' : b < 190 ? 'fechado' : b < 260 ? 'meio' : 'aberto'; }
-  if (pvTalk) { const q = t % 520; m = q < 140 ? 'aberta' : q < 230 ? 'meia' : q < 300 ? 'aberta' : 'fechada'; }
-  const gx = Math.sin(t / 1100) * .55, gy = Math.cos(t / 1500) * .4;
-  for (const side of ['e1', 'e2']) {
-    const eye = Rg.eyes[side]; if (!eye) continue;
-    const c = eye.crop, bmp = eye[e] || eye.aberto;
-    const sx = e === 'fechado' ? 0 : gx * c.w * .06, sy = e === 'fechado' ? 0 : gy * c.h * .05;
-    pvCx.drawImage(bmp, ox + c.x * k + sx * k, oy + c.y * k + sy * k, c.w * k, c.h * k);
-  }
-  const mo = Rg.mouth, bmp = mo[m] || mo.fechada, c = mo.crop;
-  pvCx.drawImage(bmp, ox + c.x * k, oy + c.y * k, c.w * k, c.h * k);
-}
 function pvLoop(now) {
   if (!pvOn) return;
   if (now - pvLast >= 33) { pvLast = now; pvDraw(now); }   // ~30 fps, suficiente para a prévia
@@ -414,7 +349,7 @@ function pvKick() {
   if (pvRaf) cancelAnimationFrame(pvRaf);
   pvRaf = 0; pvT0 = pvLast = performance.now();
   pvDraw(pvT0);
-  if (pvBlink || pvTalk || pvArtOn) pvRaf = requestAnimationFrame(pvLoop);
+  if (pvBlink || pvTalk) pvRaf = requestAnimationFrame(pvLoop);
 }
 function pvStart() {
   if (!base || !pvCache.size) return;
@@ -427,12 +362,6 @@ function pvStart() {
 }
 $('pvBlink').onclick = () => { pvBlink = !pvBlink; $('pvBlink').setAttribute('aria-pressed', String(pvBlink)); pvKick(); };
 $('pvTalk').onclick = () => { pvTalk = !pvTalk; $('pvTalk').setAttribute('aria-pressed', String(pvTalk)); pvKick(); };
-$('pvArt').onclick = () => {
-  if (!rigCache) return;
-  pvArtOn = !pvArtOn;
-  $('pvArt').setAttribute('aria-pressed', String(pvArtOn));
-  pvKick();
-};
 $('clearMarks').onclick = () => {
   for (const k in R) R[k] = null;
   cur = 'e1'; picking = false; updateChips(); redraw(); gen();
@@ -444,8 +373,6 @@ cv.addEventListener('contextmenu', e => {
 function doGen() {
   const box = $('res'); box.textContent = '';
   pvCache.clear(); pvStop(); pvCv.hidden = true; $('pvEmpty').hidden = false;
-  rigCache = null; pvArtOn = false;
-  $('pvArt').disabled = true; $('pvArt').setAttribute('aria-pressed', 'false');
   const ok = base && (R.e1 || R.e2) && R.m;
   $('reshint').hidden = !!ok; $('zip').disabled = !ok; $('send').disabled = !ok;
   if (!ok) return;
@@ -465,12 +392,6 @@ function doGen() {
     tile.append(im, nm);
     tile.onclick = async () => save(fileName(e, m), await blob(render(e, m)));
     box.appendChild(tile);
-  }
-  if ($('rigGen').checked) {
-    rigCache = buildRig();
-    $('pvArt').disabled = !rigCache;
-    if (rigCache) pvArtOn = true;   // mostra o rosto articulado de verdade na prévia
-    $('pvArt').setAttribute('aria-pressed', String(pvArtOn));
   }
   pvStart();
 }
@@ -502,44 +423,19 @@ function makeZip(files) {   // sem compressão: PNG já é comprimido
   e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
   return new Blob([...parts, ...cen, e.buffer], {type: 'application/zip'});
 }
-async function buildFiles(withManifest = false) {
-  if (rigCache) { rigCache.slug = slug(); rigCache.expr = $('prefix').value.trim() || 'neutro'; }
+async function buildFiles() {
   const files = [], list = combos();
   for (let i = 0; i < list.length; i++) {
     $('zipmsg').textContent = 'Gerando ' + (i + 1) + ' de ' + list.length + '…';
     const b = await blob(render(...list[i]));
     files.push({name: fileName(...list[i]), data: new Uint8Array(await b.arrayBuffer())});
   }
-  if (rigCache) {
-    const parts = [];
-    const add = async (name, canvas, meta) => {
-      const b = await blob(canvas);
-      const rig = {...meta, slug: rigCache.slug, expr: rigCache.expr, w: rigCache.w, h: rigCache.h};
-      files.push({name, data: new Uint8Array(await b.arrayBuffer()), rig});
-      parts.push({name, rig});
-    };
-    await add('rig_' + rigCache.slug + '_base.png', rigCache.base, {kind: 'base'});
-    for (const side of ['e1', 'e2']) {
-      const e = rigCache.eyes[side]; if (!e) continue;
-      await add('rig_' + rigCache.slug + '_' + side + '_aberto.png', e.aberto, {kind: 'eye', side, state: 'aberto', crop: e.crop});
-      await add('rig_' + rigCache.slug + '_' + side + '_meio.png', e.meio, {kind: 'eye', side, state: 'meio', crop: e.crop});
-      await add('rig_' + rigCache.slug + '_' + side + '_fechado.png', e.fechado, {kind: 'eye', side, state: 'fechado', crop: e.crop});
-    }
-    const mo = rigCache.mouth;
-    await add('rig_' + rigCache.slug + '_m_fechada.png', mo.fechada, {kind: 'mouth', state: 'fechada', crop: mo.crop});
-    await add('rig_' + rigCache.slug + '_m_meia.png', mo.meia, {kind: 'mouth', state: 'meia', crop: mo.crop});
-    await add('rig_' + rigCache.slug + '_m_aberta.png', mo.aberta, {kind: 'mouth', state: 'aberta', crop: mo.crop});
-    if (withManifest) {
-      const man = {version: 1, slug: rigCache.slug, expr: rigCache.expr, w: rigCache.w, h: rigCache.h, parts};
-      files.push({name: 'rig-' + rigCache.slug + '.json', data: new TextEncoder().encode(JSON.stringify(man, null, 1))});
-    }
-  }
   return files;
 }
 $('zip').onclick = async () => {
   $('zip').disabled = true; $('send').disabled = true;
   try {
-    const files = await buildFiles(true);
+    const files = await buildFiles();
     save(slug() + '-estados.zip', makeZip(files));
     $('zipmsg').textContent = 'Pronto. Extraia o zip e carregue todos os PNGs no Mini VTuber.';
   } catch (e) { $('zipmsg').textContent = 'Erro ao gerar: ' + ((e && e.message) || e); }
@@ -550,7 +446,7 @@ if (window.desktop && window.desktop.sendImages) {
   $('send').onclick = async () => {
     $('zip').disabled = true; $('send').disabled = true;
     try {
-      const files = await buildFiles(false);
+      const files = await buildFiles();
       window.desktop.sendImages(files);
       $('zipmsg').textContent = files.length + ' imagens enviadas para a aba Imagens do Mini VTuber.';
     } catch (e) { $('zipmsg').textContent = 'Erro ao enviar: ' + ((e && e.message) || e); }

@@ -1,8 +1,8 @@
 {
   "name": "mini-vtuber",
   "productName": "Mini VTuber",
-  "version": "1.8.0",
-  "description": "Mini VTuber: rastreio facial leve com avatar em PNG, movimento 2.5D, rosto articulado por arquivos separados, conversor de estados e saída Spout para a OBS (Windows) ou captura de janela com chroma key (Linux).",
+  "version": "1.7.1",
+  "description": "Mini VTuber: rastreio facial leve com avatar em PNG, movimento 2.5D, conversor de estados e saída Spout para a OBS (Windows) ou captura de janela com chroma key (Linux).",
   "homepage": "https://github.com/nieloncardoso/mini-vtuber",
   "repository": {
     "type": "git",
